@@ -9,7 +9,7 @@ function detailsBox(c) {
   return `<div class="edit" id="details-${esc(c.id)}">
     ${f("Composer", "Composer (Surname, Given names)", c.composer)}
     <div style="display:flex;gap:10px;flex-wrap:wrap">${f("Years", "Years", c.years, "120px")}${f("Key", "Key (A, Bb, F#)", c.key, "90px")}${f("Mode", "Mode (Major, Minor, Mix…)", c.mode, "130px")}
-      <label class="hint" style="display:block;margin:4px 0">Single or double<br><select data-f="Single/Double">${["Single", "Double", "Quadruple"].map(k => `<option ${sdName(c) === k.toLowerCase() ? "selected" : ""}>${k}</option>`).join("")}</select></label></div>
+      <label class="hint" style="display:block;margin:4px 0">Single, double or quadruple<br><select data-f="Single/Double">${["Single", "Double", "Quadruple"].map(k => `<option ${sdName(c) === k.toLowerCase() ? "selected" : ""}>${k}</option>`).join("")}</select></label></div>
     ${f("Source", "Source (ACP 074, a book…)", c.source)}${f("ACP Psalm", "Psalms the ACP sets it to (35, 78-1)", c.acp)}
     <p style="margin:6px 0 0"><button class="small primary" onclick="saveDetails('${esc(c.id)}')">Save details</button>
       <button class="small" onclick="toggleDetails('${esc(c.id)}')">Cancel</button> <span class="hint" id="dmsg-${esc(c.id)}"></span></p>

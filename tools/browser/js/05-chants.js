@@ -230,7 +230,7 @@ const SORT_FIELDS = {
   mode:     {label: "major / minor", dir: 1, val: modeRank, head: c => ["Major", "Minor", "Modal and other"][modeRank(c)]},
   key:      {label: "key (C, D♭, D …)", dir: 1, val: c => keyRank(c, false), head: c => keyName(c)},
   fifths:   {label: "key (circle of fifths)", dir: 1, val: c => keyRank(c, true), head: c => keyName(c)},
-  sd:       {label: "single / double", dir: 1, val: c => c.quad ? 2 : c.double ? 1 : 0, head: c => sdName(c)[0].toUpperCase() + sdName(c).slice(1) + " chants"},
+  sd:       {label: "single / double / quadruple", dir: 1, val: c => c.quad ? 2 : c.double ? 1 : 0, head: c => sdName(c)[0].toUpperCase() + sdName(c).slice(1) + " chants"},
   rating:   {label: "rating", dir: -1, val: c => val(c, "rating") || null},
   pinned:   {label: "pinned first (favorites, to try, to check)", dir: 1, val: c => pinned(c, "favorite") ? 0 : pinned(c, "to try") ? 1 : pinned(c, "to check") ? 2 : null,
              head: c => pinned(c, "favorite") ? "Favorites" : pinned(c, "to try") ? "To try" : pinned(c, "to check") ? "To check" : "The rest"},
@@ -304,7 +304,7 @@ function renderChantsShell() {
     <h3>Mode</h3><select id="mode"><option value="">any</option><option>Major</option><option>Minor</option><option value="other">modal / other</option></select>
     <h3>Key</h3><select id="keyf"><option value="">any</option>${KEYS_PRESENT.map(k => `<option>${esc(k)}</option>`).join("")}</select>
     <h3>Source</h3><select id="srcf"><option value="">any</option>${SOURCES_PRESENT.map(g => `<option value="${esc(g)}">${esc(g.replace(/^The /, "").replace(" Chants", "").replace(/^[OS]/, x => x.toLowerCase()))}</option>`).join("")}</select>
-    <h3>Single or double</h3><select id="sd"><option value="">either</option><option value="s">single</option><option value="d">double</option><option value="q">quadruple</option></select>
+    <h3>Single, double or quadruple</h3><select id="sd"><option value="">any</option><option value="s">single</option><option value="d">double</option><option value="q">quadruple</option></select>
     <h3>Rating at least</h3><select id="rating"><option value="0">any</option>${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join("")}</select>
     <h3>Sort</h3><div id="sortbox">${sortControl("chants", false)}</div>
   </aside><div>

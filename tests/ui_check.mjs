@@ -146,7 +146,8 @@ try {
   await step("History: the record", async () => { await page.click("nav button[data-tab=history]"); await wait(300); });
   await step("Planner: a Sunday, a chant, transposed, the text, the preview", async () => {
     await page.click("nav button[data-tab=builder]"); await wait(500);
-    await page.evaluate(() => setDate("2026-11-15")); await wait(800);
+    // the calendar runs from two weeks ago, so take a day in it rather than a fixed date
+    await page.evaluate(() => setDate(D.calendar.find(c => c.options.some(o => o.texts.length)).date)); await wait(800);
     await page.evaluate(() => { B.psalms[0].chants[0] = {name: "Turle-2", from: "", shift: -2}; B.psalms[0].open = true; B.previewOpen = true; renderBuilder(); });
     await wait(5000);
     const text = await page.evaluate(() => sundayText());
@@ -180,7 +181,7 @@ try {
   await step("Planner: organ music in the prelude and postlude, from the library", async () => {
     await page.click("nav button[data-tab=builder]"); await wait(300);
     const got = await page.evaluate(() => {
-      setDate("2026-11-22");
+      setDate(D.calendar.filter(c => c.options.some(o => o.texts.length))[1].date);
       LIB.rows.push({Title: "Toccata for the test", Composer: "Nobody", Voicing: "organ", Season: ""},
                     {Title: "Anthem for the test", Composer: "Nobody", Voicing: "SATB", Season: ""});
       libChanged(); B.svc.prelude = ""; B.svc.postlude = ""; renderBuilder();
