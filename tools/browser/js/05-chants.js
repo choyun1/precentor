@@ -188,7 +188,23 @@ function keyRank(c, fifths) {
 const KEYS_PRESENT = [...new Set(D.chants.slice().sort((a, b) => keyRank(a, false) - keyRank(b, false)).map(keyName))];
 
 // ---------- sorting: several levels, "sort by …, then by …", each ascending or descending ----------
-const born = c => { const m = String(c.years || "").match(/\d{3,4}/); return m ? +m[0] : null; };
+// a composer's years as the catalog gives them: '1768-1814', 'c. 1664-1717', '1770/1-1833', 'b. 1934', '?-1682', '1835-?'
+function lifeYears(c) {
+  const [b, d] = String(c.years || "").split(/\s*[-–]\s*/), year = s => { const m = String(s || "").match(/\d{3,4}/); return m ? +m[0] : null; };
+  return {born: year(b), died: year(d)};
+}
+const born = c => lifeYears(c).born;
+// a period of English church music, placed by when the composer was writing: about 30 years after birth, or else
+// 20 years before death. Plainsong tones and traditional chants with no composer come first.
+const PERIODS = [[1603, "Tudor (to 1603)"], [1660, "Jacobean and Commonwealth (1603–1660)"], [1714, "Restoration (1660–1714)"],
+  [1837, "Georgian (1714–1837)"], [1901, "Victorian (1837–1901)"], [1945, "Early 20th century (1901–1945)"], [Infinity, "Since 1945"]];
+const traditional = c => /\b(tone|tonus)\b|\bchant$/i.test(c.composer || "");     // Tonus Peregrinus, Parisian Tone, Cambridge Chant
+function active(c) {
+  if (traditional(c)) return 0;
+  const {born: b, died: d} = lifeYears(c);
+  return b ? b + 30 : d ? d - 20 : null;
+}
+const periodName = c => { const a = active(c); return a === 0 ? "Plainsong and traditional" : a == null ? "Dates unknown" : PERIODS.find(([end]) => a < end)[1]; };
 const NOTE_PC = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
 function topNote(c) {                                   // the soprano's highest note, as a MIDI number
   const n = String([].concat(c.range || []).slice(-1)[0] || "").split(/[–-]/).pop().trim().match(/^([A-G])([#♯b♭]?)(-?\d)$/);
@@ -226,6 +242,7 @@ const modeRank = c => /^maj/i.test(c.mode || "") ? 0 : /^min/i.test(c.mode || ""
 const SORT_FIELDS = {
   match:    {label: "best match", dir: -1, val: (c, x) => x ? x.s : 0, picker: true},
   composer: {label: "composer", dir: 1, val: c => (c.composer || c.id).toLowerCase()},
+  period:   {label: "period (Tudor, Georgian, Victorian …)", dir: 1, val: active, head: periodName},
   born:     {label: "composer's birth year", dir: 1, val: born, head: c => born(c) ? `Born in the ${ordinal(Math.floor((born(c) - 1) / 100) + 1)} century` : "Birth year unknown"},
   mode:     {label: "major / minor", dir: 1, val: modeRank, head: c => ["Major", "Minor", "Modal and other"][modeRank(c)]},
   key:      {label: "key (C, D♭, D …)", dir: 1, val: c => keyRank(c, false), head: c => keyName(c)},
