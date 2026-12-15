@@ -139,7 +139,7 @@ also:      Processional hymn: 787 (WLP)
 note:      The choir will sing from the gallery.
 ```
 
-Hymn titles come from hymnal indexes (`<BOOK>.csv`, columns `number,title`, in `reference/hymnals/` or `parish/hymnals/`); your own wording goes in `parish/hymn_titles.csv`. The Sunday files are the music record: the History tab, hymn histories and the planner's suggestions read them, and `python tools/service.py record` writes the lot, one row per piece, to `parish/schedule/record.csv`. For a short summary of what's planned, the planner's **Download the summary (.txt)** (under Summary, at the left) gives every service from today on: the day, the psalm and chant, and the music, hymn titles spelled out; `python tools/summary.py` prints the same (`--from 2026-09-01`, `--all`, `-o file.txt`).
+Hymn titles come from hymnal indexes (`<BOOK>.csv`, columns `number,title`, in `reference/hymnals/` or `parish/hymnals/`); your own wording goes in `parish/hymn_titles.csv`. The Sunday files are the music record: the History tab, hymn histories and the planner's suggestions read them, and `python tools/service.py record` writes the lot, one row per piece, to `parish/schedule/record.csv`. For a short summary of what's planned, the planner's **Summary (.txt)** button (beside Save and the PDF buttons) gives every service from today on: the day, the psalm and chant, and the music, hymn titles spelled out; `python tools/summary.py` prints the same (`--from 2026-09-01`, `--all`, `-o file.txt`).
 
 ## Plainchant psalm tones
 

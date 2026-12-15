@@ -166,8 +166,6 @@ function renderBuilder() {
       <h3>Options</h3><label class="hint"><input type="checkbox" id="breprint" ${B.reprint ? "checked" : ""}> reprint chant at top of page</label><br>
       <label class="hint"><input type="checkbox" id="bsung" ${B.sung ? "checked" : ""}> sung (confirmed): counts in the history</label><br>
       <label class="hint"><input type="checkbox" id="bnochoir" ${B.choir === false ? "checked" : ""}> no choir this week (the psalm is said)</label>
-      ${SERVER ? `<h3>Summary ${info("A short text file of every service planned from today on: the day, the psalm and chant, the hymns, anthems and organ music.")}</h3>
-      <button class="small" onclick="downloadSummary()">Download the summary (.txt)</button>` : ""}
     </aside><div class="planner">
     <p id="todo" class="todo"></p>
     <div class="pgroup">
@@ -192,7 +190,8 @@ function renderBuilder() {
         <button class="small primary" onclick="saveSunday()">${SERVER ? "Save" : "Save file…"}</button>
         ${SERVER ? `<button class="small" ${B.busy ? "disabled" : ""} onclick="checkSunday()">Save &amp; check</button>
         <button class="small primary" ${B.busy ? "disabled" : ""} onclick="buildSunday(false)">Save &amp; build PDF + images</button>
-        <button class="small" ${B.busy ? "disabled" : ""} onclick="buildSunday(true)">PDF only</button>` : ""}
+        <button class="small" ${B.busy ? "disabled" : ""} onclick="buildSunday(true)">PDF only</button>
+        <button class="small" onclick="downloadSummary()" title="A short text file of every service planned from today on: the day, the psalm and chant, the hymns, anthems and organ music">Summary (.txt)</button>` : ""}
       </p>
       ${SERVER ? "" : `<p class="hint">Saving writes parish/sundays/${esc(B.name)}.txt (Chrome/Edge) or downloads it. To check and build from here, open the browser with the Precentor launcher (or <code>python tools/serve.py</code>).</p>`}
       ${B.status ? `<p><b style="font-weight:normal">${esc(B.status)}</b></p>` : ""}
