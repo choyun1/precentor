@@ -486,8 +486,20 @@ def get_ping(q):
 
 
 ROUTES['/api/setup'] = api_setup
+
+
+def get_summary(q):
+    """The planned services as plain text (tools/summary.py): from a date (?from=YYYY-MM-DD), or all (?all=1)."""
+    import summary
+    start = (q.get('from') or [''])[0]
+    if start and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', start):
+        raise ValueError('from: a date, YYYY-MM-DD')
+    return {'text': summary.summary(start or None, bool((q.get('all') or [''])[0]), today=start or None)}
+
+
 GETS = {'/api/sync/progress': lambda q: dict(history.PROGRESS), '/api/ping': get_ping, '/api/git': lambda q: {'repos': history.pending()},
-        '/api/history': lambda q: {'changes': history.changes()}, '/api/sunday': get_sunday}
+        '/api/history': lambda q: {'changes': history.changes()}, '/api/sunday': get_sunday,
+        '/api/summary': get_summary}
 
 
 # ------------------------------------------------------------------ the server

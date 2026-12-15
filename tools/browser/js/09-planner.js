@@ -166,6 +166,8 @@ function renderBuilder() {
       <h3>Options</h3><label class="hint"><input type="checkbox" id="breprint" ${B.reprint ? "checked" : ""}> reprint chant at top of page</label><br>
       <label class="hint"><input type="checkbox" id="bsung" ${B.sung ? "checked" : ""}> sung (confirmed): counts in the history</label><br>
       <label class="hint"><input type="checkbox" id="bnochoir" ${B.choir === false ? "checked" : ""}> no choir this week (the psalm is said)</label>
+      ${SERVER ? `<h3>Summary ${info("A short text file of every service planned from today on: the day, the psalm and chant, the hymns, anthems and organ music.")}</h3>
+      <button class="small" onclick="downloadSummary()">Download the summary (.txt)</button>` : ""}
     </aside><div class="planner">
     <p id="todo" class="todo"></p>
     <div class="pgroup">
@@ -526,4 +528,13 @@ async function buildSundayNow(pdfOnly) {
   B.log = B.choir === false && j.ok ? "" : j.log || j.error; B.files = j.files || [];
   if (j.ok && !pdfOnly) B.builtText = sundayText();
   renderBuilder();
+}
+
+// a short text file of the services planned from today on (tools/summary.py)
+async function downloadSummary() {
+  const j = await fetch("/api/summary?from=" + ymd()).then(r => r.json()).catch(e => ({error: String(e)}));
+  if (!j.text) { window.alert("Could not make the summary: " + (j.error || "")); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([j.text], {type: "text/plain"}));
+  a.download = "planner-summary-" + ymd() + ".txt"; a.click();
 }
