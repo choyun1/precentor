@@ -236,10 +236,13 @@ def texts():
 
 
 # ------------------------------------------------------------- calendar
-def calendar(weeks=110):
+NOT_OBSERVED = {}       # key or date -> name of what calendar() left out (parish.txt "not observed:")
+
+
+def calendar(weeks=110, today=None):
     """Sundays and principal feasts from two weeks ago to two years ahead, with the appointed psalms."""
     rows = lectionary.table()
-    start = dt.date.today() - dt.timedelta(days=14)
+    start = (today or dt.date.today()) - dt.timedelta(days=14)
     planned = {}
     for p in glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt')):
         try:
@@ -254,9 +257,16 @@ def calendar(weeks=110):
               'maundy_thursday', 'good_friday', 'easter_vigil', 'ascension', 'transfiguration', 'all_saints'}
     if lectionary.PARISH.get('patronal'):
         feasts.add(lectionary.PARISH['patronal'].split()[1])       # the patronal feast, on whatever day
+    skip = set(lectionary.not_observed())                          # feasts and days the parish removed
     while d < start + dt.timedelta(weeks=weeks):
         key, label = lectionary.day_of(d)
-        if d.weekday() == 6 or key in feasts:
+        weekday_feast = d.weekday() != 6 and key in feasts
+        if d.isoformat() not in planned and (d.isoformat() in skip or (weekday_feast and key in skip)):
+            if d.isoformat() in skip:
+                NOT_OBSERVED[d.isoformat()] = f"{lectionary.appointed(d, rows)['label']} ({d.strftime('%b')} {d.day}, {d.year})"
+            else:
+                NOT_OBSERVED.setdefault(key, lectionary.appointed(d, rows)['label'])
+        elif d.weekday() == 6 or key in feasts:
             a = lectionary.appointed(d, rows)
             specs = [(s, '') for s in ([a['psalm']] if a['psalm'] else []) + a['alt']]
             if (d.month, d.day) == (12, 24) and key != 'christmas_eve':       # Advent 4 in the morning, Christmas Eve at night
@@ -277,6 +287,7 @@ def calendar(weeks=110):
                     track = 'Track 1' if i == 0 else ('Track 2' if i == 1 else '')
                 opts.append({'spec': spec, 'texts': texts, 'verses': verses, 'track': track, 'error': err})
             out.append({'date': d.isoformat(), 'label': a['label'], 'year': a['year'], 'options': opts,
+                        'remove': key if weekday_feast else d.isoformat(),    # what Remove leaves out: a feast every year, a Sunday once
                         'link': lectionary.link(d, key),
                         'planned': planned.get(d.isoformat(), [])})
         d += dt.timedelta(days=1)
@@ -540,7 +551,9 @@ def main():
     data = {'aliases': paths.aliases(), 'vocabulary': vocabulary(), 'chants': chants, 'tones': tone_endings, 'toneGroups': tone_groups_data, 'texts': texts(), 'history': history(), 'calendar': calendar(),
             'unconfirmed': unconfirmed(), 'gloria': gloria_body(), 'service': service_data(),
             'parish': {'name': lectionary.PARISH.get('name', ''), 'track': lectionary.PARISH.get('track', '2'),
-                       'optional': build.optional_default()},
+                       'optional': build.optional_default(),
+                       'notObserved': [{'key': k, 'name': NOT_OBSERVED.get(k, k)} for k in lectionary.not_observed()
+                                       if k in NOT_OBSERVED or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', k)]},   # not a day gone by
             'demo': bool(os.environ.get('PRECENTOR_DEMO')),      # the copy on GitHub Pages (.github/workflows/pages.yml)
             'pageSignature': page_signature(),                  # the launcher rebuilds when the code changes
             'builtOn': dt.date.today().isoformat(),             # and on a new day (a Sunday passes: History, Coming up)
