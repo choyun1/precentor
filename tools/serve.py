@@ -170,7 +170,7 @@ def api_observed(data):
     key, name = text_arg(data, 'key'), ' '.join(text_arg(data, 'name', required=False).split()) or data.get('key')
     observed = data.get('observed') is True
     lectionary.set_observed(key, observed)
-    history.record([paths.PARISH_TXT], ('Observed again: ' if observed else 'Not observed: ') + name)
+    history.record([paths.PARISH_TXT], ('Added back to Coming up: ' if observed else 'Removed from Coming up: ') + name)
     code, out = rebuild()
     return {'ok': True, 'rebuilt': code == 0, 'log': out}
 

@@ -176,7 +176,7 @@ LORD, GOD and YAHWEH are set in small capitals automatically, and straight quote
 
 ## Precentor
 
-- **Coming up**: the next Sundays and feasts, one line each; click one for its psalms, moods and chant ideas. A weekday feast your parish doesn't keep (The Holy Name, say) has *… doesn't keep this* when opened: it is left out every year (`not observed:` in `parish.txt`), and *bring it back* at the foot of the list undoes it.
+- **Coming up**: the next Sundays and feasts, one line each; click one for its psalms, moods and chant ideas. A weekday feast your parish doesn't keep (The Holy Name, say) has a **Remove** button on its line: it is left out every year (`not observed:` in `parish.txt`), and **Add back** at the foot of the list undoes it.
 - **Service planner**: [above](#planning-a-service).
 - **Psalms**: every text (listed with its Latin opening words) with its mood tags, the chants that match them best, and what it was sung to before.
 - **Chants**: every chant in notation with playback, filtered by mood, mode, key and rating; and the plainchant tones. Click a row (▸) to open its card; mark a chant *favorite* (a heart; the stars are your rating), *to try* (a pushpin) or ⚑ *to check*.
