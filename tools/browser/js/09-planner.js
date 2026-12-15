@@ -190,7 +190,8 @@ function renderBuilder() {
         <button class="small primary" onclick="saveSunday()">${SERVER ? "Save" : "Save file…"}</button>
         ${SERVER ? `<button class="small" ${B.busy ? "disabled" : ""} onclick="checkSunday()">Save &amp; check</button>
         <button class="small primary" ${B.busy ? "disabled" : ""} onclick="buildSunday(false)">Save &amp; build PDF + images</button>
-        <button class="small" ${B.busy ? "disabled" : ""} onclick="buildSunday(true)">PDF only</button>` : ""}
+        <button class="small" ${B.busy ? "disabled" : ""} onclick="buildSunday(true)">PDF only</button>
+        <button class="small" onclick="downloadSummary()" title="A short text file of every service planned from today on: the day, the psalm and chant, the hymns, anthems and organ music">Summary (.txt)</button>` : ""}
       </p>
       ${SERVER ? "" : `<p class="hint">Saving writes parish/sundays/${esc(B.name)}.txt (Chrome/Edge) or downloads it. To check and build from here, open the browser with the Precentor launcher (or <code>python tools/serve.py</code>).</p>`}
       ${B.status ? `<p><b style="font-weight:normal">${esc(B.status)}</b></p>` : ""}
@@ -526,4 +527,13 @@ async function buildSundayNow(pdfOnly) {
   B.log = B.choir === false && j.ok ? "" : j.log || j.error; B.files = j.files || [];
   if (j.ok && !pdfOnly) B.builtText = sundayText();
   renderBuilder();
+}
+
+// a short text file of the services planned from today on (tools/summary.py)
+async function downloadSummary() {
+  const j = await fetch("/api/summary?from=" + ymd()).then(r => r.json()).catch(e => ({error: String(e)}));
+  if (!j.text) { window.alert("Could not make the summary: " + (j.error || "")); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([j.text], {type: "text/plain"}));
+  a.download = "planner-summary-" + ymd() + ".txt"; a.click();
 }

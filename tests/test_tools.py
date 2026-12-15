@@ -1243,5 +1243,35 @@ class PsalmHistory(unittest.TestCase):
         self.assertEqual(browser.verse_span([5]), '5')
 
 
+class Summary(unittest.TestCase):
+    def test_planned_services_as_text(self):
+        """The planner's summary: services from a date on, psalm and chant, hymn titles, and a note."""
+        import summary
+        d = tempfile.mkdtemp()
+        files = {'2026-12-06.txt': 'date: 2026-12-06\npsalm: 85\nchant: Cross-2\nopening: 76\n',
+                 '2026-12-20.txt': 'date: 2026-12-20\npsalm: 23\nchant: Turle-2\norganist: AYC\n'
+                                   'opening: 390 Praise to the Lord\nanthem: Song for Athene | Tavener\nnote: Lessons and carols after\n',
+                 '2026-12-24-midnight.txt': 'date: 2026-12-24\npsalm: 96\nclosing: 100\n'}
+        for n, text in files.items():
+            open(os.path.join(d, n), 'w', encoding='utf-8').write(text)
+        old = paths.SUNDAYS, service.schedule
+        paths.SUNDAYS, service.schedule = d, lambda: []
+        try:
+            text = summary.summary('2026-12-13', today='2026-12-15')
+            everything = summary.summary(everything=True, today='2026-12-15')
+        finally:
+            paths.SUNDAYS, service.schedule = old
+            service.all_services(refresh=True)
+        self.assertNotIn('December 6', text)
+        self.assertIn('December 6', everything)
+        self.assertIn('Sunday, December 20, 2026 · Advent 4, Year B', text)
+        self.assertIn('Thursday, December 24, 2026 (midnight)', text)
+        self.assertRegex(text, r'Psalm: +Psalm 23 \(Turle-2\)')
+        self.assertRegex(text, r'Organist: +AYC')
+        self.assertRegex(text, r'390\. Praise to the Lord')
+        self.assertIn('Song for Athene — Tavener', text)
+        self.assertRegex(text, r'Note: +Lessons and carols after')
+
+
 if __name__ == '__main__':
     unittest.main()
