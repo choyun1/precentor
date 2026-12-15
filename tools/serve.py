@@ -162,6 +162,19 @@ def api_anthem(data):
     return {'ok': True, 'file': rel(f)}
 
 
+def api_observed(data):
+    """Leave a weekday feast the parish doesn't keep out of Coming up (parish.txt "not observed:"), or bring it back."""
+    import lectionary
+    if not paths.PARISH:
+        raise ValueError('there is no parish folder yet')
+    key, name = text_arg(data, 'key'), ' '.join(text_arg(data, 'name', required=False).split()) or data.get('key')
+    observed = data.get('observed') is True
+    lectionary.set_observed(key, observed)
+    history.record([paths.PARISH_TXT], ('Observed again: ' if observed else 'Not observed: ') + name)
+    code, out = rebuild()
+    return {'ok': True, 'rebuilt': code == 0, 'log': out}
+
+
 def api_open(data):
     """Open a Sunday's output folder on this computer."""
     name = safe_name(data.get('name'))
@@ -446,7 +459,7 @@ def get_chant_img(q):
 ROUTES = {'/api/chant/open': api_chant_open, '/api/chant/preview': api_chant_preview, '/api/chant/save': api_chant_save,
           '/api/chant/details': api_chant_details, '/api/chant/import': api_chant_import,
           '/api/notes': api_notes, '/api/sunday': api_sunday, '/api/sung': api_sung, '/api/commit': api_commit,
-          '/api/undo': api_undo, '/api/anthem': api_anthem, '/api/open': api_open, '/api/score': api_score,
+          '/api/undo': api_undo, '/api/anthem': api_anthem, '/api/open': api_open, '/api/observed': api_observed, '/api/score': api_score,
           '/api/library/add': api_library_add, '/api/library/save': api_library_save, '/api/library/from-record': api_library_from_record,
           '/api/library/scan': api_library_scan, '/api/library/keep': api_library_keep, '/api/text': api_text,
           '/api/check': api_check, '/api/build': api_build}

@@ -37,6 +37,26 @@ class Calendar(unittest.TestCase):
         self.assertEqual(a['label'], 'Christmas Eve')
         self.assertTrue(a['psalm'])
 
+    def test_a_weekday_feast_not_observed_is_left_out(self):
+        import browser
+        from unittest import mock
+        txt = os.path.join(tempfile.mkdtemp(), 'parish.txt')
+        open(txt, 'w', encoding='utf-8').write('name: St. X\n')
+        with mock.patch.dict(lectionary.PARISH, {}, clear=False):
+            self.assertEqual(lectionary.set_observed('holy_name', False, txt), ['holy_name'])
+            self.assertIn('not observed:  holy_name', open(txt, encoding='utf-8').read())
+            self.assertEqual(lectionary.set_observed('presentation', False, txt), ['holy_name', 'presentation'])
+            self.assertEqual(open(txt, encoding='utf-8').read().count('not observed:'), 1)
+            cal = browser.calendar(weeks=60, today=D('2026-12-15'))
+            days = {c['date']: c for c in cal}
+            self.assertNotIn('2027-01-01', days)                       # Holy Name on a Friday: gone
+            self.assertNotIn('2027-02-02', days)                       # The Presentation on a Tuesday: gone
+            self.assertIn('2028-01-02', days)                          # Sundays stay
+            self.assertEqual(days['2027-01-06']['feast'], 'epiphany')  # a weekday feast still kept can be left out
+            self.assertEqual(days['2027-01-03']['feast'], '')          # a Sunday can't
+            self.assertEqual(lectionary.set_observed('holy_name', True, txt), ['presentation'])
+            self.assertRaises(ValueError, lectionary.set_observed, '../x', False, txt)
+
     def test_parish_txt_keeps_colors(self):
         strip = lambda line: re.sub(r'#(?!(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b).*', '', line).strip()
         self.assertEqual(strip('color_shades: white = #fff, gold = #fff2cc  # a note'),

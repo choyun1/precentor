@@ -74,7 +74,7 @@ function renderUpcoming() {
       <span>${status}</span></div>`;
     if (!open) return row;
     const recent = recentChants(c.date);
-    return row + `<div class="card ${JUST === "day:" + c.date ? "opening" : ""}" data-day="${c.date}"><p style="margin:0 0 4px">${lectLink("The readings for " + c.label, c.link)} · <span class="link" onclick="planOn('${c.date}')">Plan this day</span></p>
+    return row + `<div class="card ${JUST === "day:" + c.date ? "opening" : ""}" data-day="${c.date}"><p style="margin:0 0 4px">${lectLink("The readings for " + c.label, c.link)} · <span class="link" onclick="planOn('${c.date}')">Plan this day</span>${c.feast && SERVER && !c.planned.length ? ` · <span class="link" title="Leave ${esc(c.label)} out of Coming up every year (parish.txt: not observed)" onclick="setObserved('${esc(c.feast)}', false)">${esc(parishShort())} doesn't keep this</span>` : ""}</p>
       ${c.options.length ? c.options.map(o => {
         const mood = overlapMoods(o.texts, o.verses);
         const sg = mood.length ? D.chants.map(ch => ({ch, ...score(mood, val(ch, "mood"))})).filter(x => x.s > 0 && !recent.has(x.ch.id))
@@ -84,7 +84,17 @@ function renderUpcoming() {
           ${mood.map(m => chip(m)).join(" ")}${o.error ? ` <span class="hint">${/^\d/.test(o.spec) ? esc(o.error) : "not in the library yet"}</span>` : ""}</div>
           ${sg.length ? `<div class="used">Try: ${sg.map(x => `<span class="link" onclick="showChant('${esc(x.ch.id)}')">${esc(CN(x.ch.id))}</span>`).join(" · ")}</div>` : ""}</div>`;
       }).join("") : '<p class="hint">No psalm in the table for this day.</p>'}</div>`;
-  }).join("") + `</div>` + (all.length > rows.length ? `<span class="link more" onclick="UPCOMING.n += 12; renderUpcoming()">Show more weeks</span>` : "");
+  }).join("") + `</div>` + (all.length > rows.length ? `<span class="link more" onclick="UPCOMING.n += 12; renderUpcoming()">Show more weeks</span>` : "")
+    + ((D.parish.notObserved || []).length ? `<p class="hint" id="not-observed">Not kept at ${esc(parishShort())}, so left out: ${D.parish.notObserved.map(f =>
+      esc(f.name) + (SERVER ? ` (<span class="link" onclick="setObserved('${esc(f.key)}', true)">bring it back</span>)` : "")).join(", ")}</p>` : "");
+}
+const parishShort = () => (D.parish.name || "").split(",")[0].trim() || "This parish";
+// a weekday feast the parish doesn't keep: left out of Coming up every year (parish.txt "not observed:"), or brought back
+async function setObserved(key, observed) {
+  const f = D.calendar.find(c => c.feast === key) || (D.parish.notObserved || []).find(f => f.key === key);
+  const j = await post("/api/observed", {key, name: f ? f.label || f.name : key, observed});
+  if (!j.ok) { window.alert("Could not save that: " + (j.error || "something went wrong")); return; }
+  location.reload();                    // the page was rebuilt with the calendar changed
 }
 async function planOn(date) { B.started = true; await setDate(date); document.querySelector('nav button[data-tab="builder"]').click(); }
 const UPCOMING = {n: 8, open: new Set()};
