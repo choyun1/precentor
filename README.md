@@ -176,7 +176,7 @@ LORD, GOD and YAHWEH are set in small capitals automatically, and straight quote
 
 ## Precentor
 
-- **Coming up**: the next Sundays and feasts, one line each; click one for its psalms, moods and chant ideas. A weekday feast your parish doesn't keep (The Holy Name, say) has a **Remove** button on its line: it is left out every year (`not observed:` in `parish.txt`), and **Add back** at the foot of the list undoes it.
+- **Coming up**: the next Sundays and feasts, one line each; click one for its psalms, moods and chant ideas. Each line has a **Remove** button for a day your parish won't keep: a weekday feast (The Holy Name, say) is then left out every year, a Sunday just that once (`not observed:` in `parish.txt`). **Add back** at the foot of the list undoes it.
 - **Service planner**: [above](#planning-a-service).
 - **Psalms**: every text (listed with its Latin opening words) with its mood tags, the chants that match them best, and what it was sung to before.
 - **Chants**: every chant in notation with playback, filtered by mood, mode, key and rating; and the plainchant tones. Click a row (▸) to open its card; mark a chant *favorite* (a heart; the stars are your rating), *to try* (a pushpin) or ⚑ *to check*.
@@ -190,7 +190,7 @@ LORD, GOD and YAHWEH are set in small capitals automatically, and straight quote
 
 | In `parish/` | |
 |---|---|
-| `parish.txt` | Name, lectionary track, patronal feast, weekday feasts not observed, Christmas psalms, optional verses, liturgical colors, and any plugin's settings. |
+| `parish.txt` | Name, lectionary track, patronal feast, days removed from Coming up, Christmas psalms, optional verses, liturgical colors, and any plugin's settings. |
 | `sundays/` | One file per Sunday or service. |
 | `texts/` | Your pointed texts, in place of the unpointed ones; pointing done in the browser is saved here. |
 | `services.txt` | Your own orders of service, if they differ. |

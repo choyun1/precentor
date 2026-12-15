@@ -135,26 +135,29 @@ PARISH = load_parish()
 
 
 def not_observed():
-    """parish.txt "not observed:": the weekday feasts this parish doesn't keep (psalm-table keys), left out of
-    Coming up. A Sunday is never left out, nor a day that already has a service planned."""
+    """parish.txt "not observed:": what the parish has removed from Coming up. A feast's key (holy_name) leaves that
+    weekday feast out every year; a date (2027-01-03) leaves out that one day. A Sunday is never left out by a key,
+    and a day that already has a service planned is always kept."""
     return [k for k in re.split(r'[,\s]+', PARISH.get('not observed', '')) if k]
 
 
-def set_observed(key, observed, path=None):
-    """Keep a weekday feast in Coming up again, or leave it out: rewrite parish.txt's "not observed:" line
-    (adding it, with a note, the first time). -> the new list."""
+def set_observed(what, observed, path=None):
+    """Put a feast (key) or a day (YYYY-MM-DD) back in Coming up, or remove it: rewrite parish.txt's "not observed:"
+    line (adding it, with a note, the first time; days already past are dropped). -> the new list."""
     import paths
-    if not re.fullmatch(r'[a-z0-9_]+', key or ''):
-        raise ValueError(f'no feast {key!r}')
+    if not re.fullmatch(r'[a-z0-9_]+|\d{4}-\d{2}-\d{2}', what or ''):
+        raise ValueError(f'no feast or day {what!r}')
     path = path or paths.PARISH_TXT
-    keys = [k for k in not_observed() if k != key] + ([] if observed else [key])
+    today = dt.date.today().isoformat()
+    keys = [k for k in not_observed() if k != what and not (re.fullmatch(r'\d{4}-\d{2}-\d{2}', k) and k < today)]
+    keys += [] if observed else [what]
     line = ('not observed:  ' + ', '.join(keys)).rstrip()
     text = paths.read(path) if os.path.exists(path) else ''
     if re.search(r'(?m)^not observed:.*$', text):
         text = re.sub(r'(?m)^not observed:.*$', lambda m: line, text)
     else:
         text = text.rstrip('\n') + ('\n' if text.strip() else '') + \
-            "# Weekday feasts this parish doesn't keep (psalm-table keys), left out of Coming up; Sundays are always kept.\n" + line + '\n'
+            "# Removed from Coming up: a feast's key (holy_name) every year, or a date (2027-01-03) just that day.\n" + line + '\n'
     with open(path, 'w', encoding='utf-8') as fh:
         fh.write(text)
     PARISH['not observed'] = ', '.join(keys)

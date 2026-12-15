@@ -52,8 +52,14 @@ class Calendar(unittest.TestCase):
             self.assertNotIn('2027-01-01', days)                       # Holy Name on a Friday: gone
             self.assertNotIn('2027-02-02', days)                       # The Presentation on a Tuesday: gone
             self.assertIn('2028-01-02', days)                          # Sundays stay
-            self.assertEqual(days['2027-01-06']['feast'], 'epiphany')  # a weekday feast still kept can be left out
-            self.assertEqual(days['2027-01-03']['feast'], '')          # a Sunday can't
+            self.assertEqual(days['2027-01-06']['remove'], 'epiphany')  # Remove: a weekday feast every year
+            self.assertEqual(days['2027-01-03']['remove'], '2027-01-03')  # a Sunday just that day
+            self.assertEqual(lectionary.set_observed('2027-01-03', False, txt), ['holy_name', 'presentation', '2027-01-03'])
+            cal = browser.calendar(weeks=60, today=D('2026-12-15'))
+            self.assertNotIn('2027-01-03', {c['date'] for c in cal})
+            self.assertEqual(browser.NOT_OBSERVED['2027-01-03'], 'Second Sunday after Christmas (Jan 3, 2027)')
+            self.assertIn('2028-01-02', {c['date'] for c in cal})
+            self.assertEqual(lectionary.set_observed('2027-01-03', True, txt), ['holy_name', 'presentation'])
             self.assertEqual(lectionary.set_observed('holy_name', True, txt), ['presentation'])
             self.assertRaises(ValueError, lectionary.set_observed, '../x', False, txt)
 
