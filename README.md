@@ -167,6 +167,7 @@ Psalm 19 | Caeli enarrant
 | `*` | the mediant: lines up to and including the `*` are the first half of the verse |
 | `=word` | a held syllable, sung to both notes of the bar |
 | `re- \| -vives` | a word divided by the pointing; prints as re'vives |
+| `magni- . -fy` | a word divided between the two notes of one bar; prints as magni·fy |
 | `—` | an empty bar |
 | `†` before the verse number | sing this verse to the second half of the chant again |
 | `+` at the start of a line | a long line running over |

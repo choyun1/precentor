@@ -108,6 +108,16 @@ class Psalms(unittest.TestCase):
         wrong = dict(v1, lines=[dict(v1['lines'][0], text='The | LORD is my | shepherd;'), v1['lines'][1]])
         self.assertTrue(check_texts.verse_problems('Psalm_023.txt', wrong))      # no *
 
+    def test_divided_word_pointing(self):
+        """magni- . -fy divides a word between two notes of a bar; magni - fy (a hyphen alone) is explained."""
+        import pointed, check_texts
+        good = pointed.parse('x\n1   My soul doth | magni- . -fy the | Lord, *\n'
+                             '      and my spirit hath re- | -joiced in . God my | Savior.')['verses'][0]
+        self.assertEqual(check_texts.verse_problems('Canticle_3.txt', good), [])
+        bad = pointed.parse('x\n1   My soul doth | magni - fy the | Lord, *\n'
+                            '      and my spirit hath rejoiced in God my Savior.')['verses'][0]
+        self.assertTrue(any('magni- . -fy' in p for p in check_texts.verse_problems('Canticle_3.txt', bad)))
+
     def test_this_services_music(self):
         """music: lines change a chant's voices for one service (an empty one silent), never the chant's file."""
         f = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)

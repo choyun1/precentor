@@ -72,6 +72,9 @@ def verse_problems(filename, v, ref='look it up'):
     stars = sum(1 for ln in v['lines'] for t in pointed.tokens(ln['text']) if t == '*')
     if stars != 1:
         out.append(f'v. {v["n"]}: {stars} asterisks (should be 1)')
+    if any(t in ('-', '–') for ln in v['lines'] for t in pointed.tokens(ln['text'])):
+        out.append(f'v. {v["n"]}: a hyphen standing alone. To divide a word, put the hyphen on both halves, with the mark '
+                   'between them: magni- . -fy (two notes of one bar) or re- | -joiced (across a bar line)')
     if ref is not None:
         if v['n'] not in ref:
             return out + [f'v. {v["n"]}: not in the BCP for this psalm']
