@@ -62,11 +62,31 @@ function verseEditor(t, v) {
       <button class="small" onclick="E.n=null; E.msg=''; E.redraw()">Cancel</button>
       ${own ? `<button class="small" onclick="dropServicePointing()">Back to the text's pointing</button>` : ""}
       ${E.msg ? `<span class="hint" style="margin-left:8px">${esc(E.msg)}</span>` : ""}</p>
-    <p class="hint" style="margin:4px 0 0">| bar · . split · * mediant · =word held · word- | -word divided word · + line runs over · † before the number: second half again</p>
+    ${pointingHelp()}
     ${E.service ? `<p class="hint" style="margin:4px 0 0">For this service only: the text keeps its pointing (change that on the Psalms tab).</p>` : ""}
     ${orig ? `<div class="notes" style="margin-top:8px"><span class="nlabel">Original</span>${pointedHTML([orig]).replace(/^<div class="ptext">|<\/div>$/g, "")}
       <span class="link" onclick="E.lines = verseBlock(D.texts.find(x => x.id === E.text).orig[E.n]).split('\\n'); E.redraw()">put the original back</span> <span class="hint">(then Save verse)</span></div>` : ""}
   </div>`;
+}
+// what the marks mean, with examples, under the verse editor; open until closed once (kept in localStorage)
+function pointingHelp() {
+  const ex = (code, says) => `<tr><td style="padding:2px 12px 2px 0;white-space:nowrap"><code>${esc(code)}</code></td><td style="padding:2px 0">${says}</td></tr>`;
+  return `<details class="hint" style="margin:6px 0 0" ${localStorage.getItem("pointingHelpShut") ? "" : "open"}
+      ontoggle="this.open ? localStorage.removeItem('pointingHelpShut') : localStorage.setItem('pointingHelpShut', 1)">
+    <summary style="cursor:pointer">How to point</summary>
+    <p style="margin:4px 0">Keep the words and punctuation as they are and add marks between them, with a space on each side of every mark.</p>
+    <table style="border-collapse:collapse">
+      ${ex("My soul doth | magnify the | Lord, *", "<b>|</b> a bar line: everything after it, up to the next bar, goes to that bar")}
+      ${ex("| glory . of | God", "<b>.</b> the next note in the same bar: <i>glory</i> on the first note, <i>of</i> on the second")}
+      ${ex("| magni- . -fy the | Lord", "a word divided between the two notes of a bar: a hyphen on both halves, the mark between them (prints magni·fy)")}
+      ${ex("re- | -joiced", "a word divided across a bar line, the same way (prints re'joiced)")}
+      ${ex("| =Lord", "<b>=</b> a held syllable, sung to both notes of the bar")}
+      ${ex("Lord, *", "<b>*</b> the mediant: the end of the first half (each verse has one)")}
+      ${ex("+ heart be ac- | -ceptable", "<b>+</b> at the start of a line: the line above runs over onto it")}
+      ${ex("†5", "<b>†</b> before the verse number: sing this verse to the second half of the chant again")}
+    </table>
+    <p style="margin:4px 0 0">Or click a word above to put a bar before it (click again to take it away), and Shift+click to hold it.</p>
+  </details>`;
 }
 function clickTok(ev, li, ti) {
   const ta = $("#eta"); if (ta) E.lines = ta.value.split("\n");
