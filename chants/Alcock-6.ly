@@ -20,7 +20,7 @@ S_notes = \relative c'' {
 
 A_notes = \relative c' {
   d2 | d4 b | c2 \bar "||"
-  e2 | e4 cis | e cis | d2 \bar "||"
+  e2 | e4 dis | e cis | d2 \bar "||"
   dis2 | e4 b | e2 \bar "||"
   c2 | f4 e | e fis | g2 \bar "||"
 }
