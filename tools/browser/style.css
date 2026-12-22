@@ -159,7 +159,7 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 .info { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--muted); color: var(--muted); font: italic 11px/1 Georgia, serif;
   align-items: center; justify-content: center; cursor: help; margin-left: 6px; vertical-align: 2px; text-transform: none; letter-spacing: 0; }
 .clist { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-.crow { display: grid; grid-template-columns: 2.2fr 1.2fr 2fr .9fr 1.1fr 1.5fr; gap: 12px; padding: 9px 18px; border-bottom: 1px solid var(--line);
+.crow { display: grid; grid-template-columns: 2.2fr 1fr .9fr 2fr .9fr 1.1fr 1.5fr; gap: 12px; padding: 9px 18px; border-bottom: 1px solid var(--line);
   align-items: baseline; cursor: pointer; }
 .crow:hover, .crow.open { background: var(--bg); }
 .crow .nm { font-size: 18px; }

@@ -391,7 +391,7 @@ function renderChants() {
   const heading = SORT_FIELDS[levels[0].f].head;
   const first = SORTS.chants.levels[0];
   const col = (f, label, cls = "") => `<span class="meta sortable ${cls} ${first.f === f ? "on" : ""}" title="Sort by ${esc(SORT_FIELDS[f].label)} (click again to reverse)" onclick="colSort('${f}')">${label}${first.f === f ? (first.d > 0 ? " ▲" : " ▼") : ""}</span>`;
-  $("#clist").innerHTML = `<div class="clist"><div class="crow head">${col("composer", "Chant")}${col("key", "Key")}<span class="meta mo">Moods</span>${col("rating", "Rating")}${col("stale", "Last sung")}${col("source", "Source", "src")}</div>` + list.map(c => {
+  $("#clist").innerHTML = `<div class="clist"><div class="crow head">${col("composer", "Chant")}${col("key", "Key")}${col("sd", "Type")}<span class="meta mo">Moods</span>${col("rating", "Rating")}${col("stale", "Last sung")}${col("source", "Source", "src")}</div>` + list.map(c => {
     let head = "";
     if (heading) {
       const k = heading(c);
@@ -400,7 +400,7 @@ function renderChants() {
     }
     const open = OPEN.has(c.id);
     return head + `<div class="crow ${open ? "open" : ""} ${JUST === "row:" + c.id ? "just" : ""}" data-id="${esc(c.id)}" onclick="toggleRow('${esc(c.id)}')" title="${open ? "Close" : "Open"} ${esc(CN(c.id))}"><span class="nm"><span class="caret">▸</span>${pinMarks(c) ? pinMarks(c) + " " : ""}${esc(CN(c.id))}</span>
-      <span class="meta">${esc(keyName(c))}${c.quad ? ", quadruple" : c.double ? "" : ", single"}</span><span class="mo">${val(c, "mood").map(t => chip(t)).join(" ")}</span><span>${stars(val(c, "rating"))}</span>
+      <span class="meta">${esc(keyName(c))}</span><span class="meta">${sdName(c)}</span><span class="mo">${val(c, "mood").map(t => chip(t)).join(" ")}</span><span>${stars(val(c, "rating"))}</span>
       <span class="meta">${esc(lastUsed(c.id) || "never")}</span><span class="meta src" title="${esc(c.source || "")}">${esc(srcShort(c))}</span></div>`
       + (open ? chantCard(c, {editing: openEdits.has(c.id)}) : "");
   }).join("") + `</div>`;
