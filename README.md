@@ -209,14 +209,14 @@ In this folder: `texts/` and `chants/` (with `catalog.csv`), `moods.txt`, `servi
 
 ## Roadmap
 
-- **Pointing that can be shared.** Automatic Anglican-chant pointing from word stress, as the plainchant tones already have, checked against printed psalters, so that every psalm comes pointed.
-- **The plainchant tones.** An audit of the tone pointing against printed English plainsong psalters, and a way to move an accent by hand.
-- **More parishes.** More hymnals; other psalters (Coverdale, Common Worship) and lectionaries.
-- **The corpus.** The chants in LilyPond and MusicXML with their metadata, as a dataset, and the studies it allows: keys and ranges across composers and periods, whether mood tags follow from musical features, and automatic pointing.
+Each idea has a ticket with what would count as done:
 
-Maybe later:
+- **Pointing that can be shared**: Anglican-chant pointing from word stress ([#51](https://github.com/choyun1/precentor/issues/51)).
+- **The plainchant tones**: an audit of their pointing against printed English psalters, and a way to move an accent by hand ([#52](https://github.com/choyun1/precentor/issues/52)).
+- **More parishes**: more hymnals; other psalters (Coverdale, Common Worship) and lectionaries ([#53](https://github.com/choyun1/precentor/issues/53)).
+- **The corpus**: the chants and their metadata as a dataset, and the studies it allows ([#54](https://github.com/choyun1/precentor/issues/54)).
 
-- **Performance marks on the choir copy**, as some printed leaflets have: who sings each verse (Full, Decani, Cantoris) and its dynamic in the margin, a boxed "2nd half" in place of the †, a "new chant" warning box where the chant changes, and ✓ breath marks within long lines.
+Maybe later: **performance marks on the choir copy** ([#55](https://github.com/choyun1/precentor/issues/55)).
 
 ## Credits and license
 
