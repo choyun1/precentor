@@ -23,12 +23,12 @@ REF = json.load(open(os.path.join(ROOT, 'reference', 'bcp1979_canticles.json'), 
 def page_lines(name):
     raw = urllib.request.urlopen(f'https://www.bcponline.org/DailyOffice/{name}.html', timeout=60).read()
     text = html.unescape(re.sub(r'<[^>]+>', ' ', raw.decode('latin-1')))
-    return [ln.strip() for ln in text.split('\n') if ln.strip()]
+    return [line.strip() for line in text.split('\n') if line.strip()]
 
 
-def words(s):
-    s = s.replace('*', ' ').replace('’', "'").replace('‘', "'").replace('“', '"').replace('”', '"')
-    return s.split()
+def words(text):
+    text = text.replace('*', ' ').replace('’', "'").replace('‘', "'").replace('“', '"').replace('”', '"')
+    return text.split()
 
 
 def main():
@@ -39,7 +39,7 @@ def main():
         for n in numbers:
             title = REF[str(n)]['title'].lower()
             # a canticle's heading line: its title followed, after a run of spaces, by its Latin name
-            hits = [i for i, ln in enumerate(lines) if title in ln.lower() and re.search(r'\S\s{3,}\S', ln)]
+            hits = [i for i, line in enumerate(lines) if title in line.lower() and re.search(r'\S\s{3,}\S', line)]
             if not hits:
                 raise SystemExit(f'Canticle {n}: heading not found on {name}.html')
             starts[n] = hits[0]
@@ -47,17 +47,17 @@ def main():
         for n in numbers:
             i = starts[n]
             later = [j for j in order if j > i]
-            body = [ln for ln in lines[i + 1:later[0] if later else i + 80]
-                    if not re.match(r'^(\d+\s+)?Morning Prayer I+(\s+\d+)?$', ln)]
+            body = [line for line in lines[i + 1:later[0] if later else i + 80]
+                    if not re.match(r'^(\d+\s+)?Morning Prayer I+(\s+\d+)?$', line)]
             web = words(' '.join(body))
-            ref = words(' '.join(v['text'] for v in REF[str(n)]['verses']))
+            ref = words(' '.join(verse['text'] for verse in REF[str(n)]['verses']))
             print(f'Canticle {n}, {REF[str(n)]["title"]}')
-            for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, web, ref, autojunk=False).get_opcodes():
-                if op == 'delete':
-                    print('   only on bcponline:', ' '.join(web[a1:a2])[:160])
-                elif op != 'equal':
+            for tag, web_start, web_end, ref_start, ref_end in difflib.SequenceMatcher(None, web, ref, autojunk=False).get_opcodes():
+                if tag == 'delete':
+                    print('   only on bcponline:', ' '.join(web[web_start:web_end])[:160])
+                elif tag != 'equal':
                     found += 1
-                    print(f'   DIFFERENCE: bcponline "{" ".join(web[a1:a2])}", reference "{" ".join(ref[b1:b2])}"')
+                    print(f'   DIFFERENCE: bcponline "{" ".join(web[web_start:web_end])}", reference "{" ".join(ref[ref_start:ref_end])}"')
     print(f'\n{found} differences in the words of the canticles')
 
 

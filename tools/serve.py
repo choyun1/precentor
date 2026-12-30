@@ -16,7 +16,7 @@ import csv, datetime as dt, io, http.server, json, os, re, subprocess, sys, thre
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 PORT = int(os.environ.get('PRECENTOR_PORT') or os.environ.get('PSALTER_PORT') or '8765')
-PY = sys.executable
+PYTHON = sys.executable
 sys.path.insert(0, TOOLS)
 import paths, history   # noqa: E402
 SITE_URL = '/' + os.path.relpath(paths.SITE, ROOT).replace(os.sep, '/') + '/index.html'
@@ -31,16 +31,16 @@ def run(args, timeout=900, show=False):
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')    # Windows' console code page can't print ✓
     if show:
         env['PYTHONUNBUFFERED'] = '1'                                    # each line as it is printed, not at the end
-        p = subprocess.Popen([PY, os.path.join(TOOLS, args[0])] + args[1:], cwd=ROOT, env=env, stdout=subprocess.PIPE,
+        process = subprocess.Popen([PYTHON, os.path.join(TOOLS, args[0])] + args[1:], cwd=ROOT, env=env, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
         lines = []
-        for line in p.stdout:
+        for line in process.stdout:
             print('  ' + line.rstrip(), flush=True)
             lines.append(line)
-        return p.wait(), ''.join(lines).strip()
-    r = subprocess.run([PY, os.path.join(TOOLS, args[0])] + args[1:], cwd=ROOT, env=env,
+        return process.wait(), ''.join(lines).strip()
+    result = subprocess.run([PYTHON, os.path.join(TOOLS, args[0])] + args[1:], cwd=ROOT, env=env,
                        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
-    return r.returncode, (r.stdout + ('\n' + r.stderr if r.stderr.strip() else '')).strip()
+    return result.returncode, (result.stdout + ('\n' + result.stderr if result.stderr.strip() else '')).strip()
 
 
 REBUILD = threading.Lock()
@@ -62,26 +62,26 @@ def rebuild_later(what='Precentor'):
 def safe_name(name):
     """A file name the page may use: letters, digits, -, and _; nothing that reaches another folder."""
     name = name.strip() if isinstance(name, str) else ''
-    if not name or name.startswith(('.', '-')) or not all(c.isalnum() or c in '-_' for c in name):
+    if not name or name.startswith(('.', '-')) or not all(char.isalnum() or char in '-_' for char in name):
         raise ValueError('file names may use letters, digits, -, and _ only')
     return name
 
 
 def text_arg(data, key, required=True):
-    v = data.get(key)
-    if v is None and not required:
+    value = data.get(key)
+    if value is None and not required:
         return ''
-    if not isinstance(v, str):
+    if not isinstance(value, str):
         raise ValueError(f'{key} must be text')
-    return v
+    return value
 
 
 def sunday_path(data):
     return os.path.join(paths.SUNDAYS, safe_name(data.get('name')) + '.txt')
 
 
-def rel(p):
-    return os.path.relpath(p, ROOT).replace(os.sep, '/')
+def rel(path):
+    return os.path.relpath(path, ROOT).replace(os.sep, '/')
 
 
 # ------------------------------------------------------------------ the requests
@@ -100,26 +100,26 @@ def api_notes(data):
 
 def api_sunday(data):
     """Write a Sunday file."""
-    text, fp = text_arg(data, 'text'), sunday_path(data)
+    text, path = text_arg(data, 'text'), sunday_path(data)
     os.makedirs(paths.SUNDAYS, exist_ok=True)
-    new = not os.path.exists(fp)
-    with open(fp, 'w', encoding='utf-8') as fh:
-        fh.write(text)
-    history.record([fp], ('New service: ' if new else 'Service: ') + os.path.basename(fp)[:-4])
-    return {'ok': True, 'path': rel(fp)}
+    new = not os.path.exists(path)
+    with open(path, 'w', encoding='utf-8') as file:
+        file.write(text)
+    history.record([path], ('New service: ' if new else 'Service: ') + os.path.basename(path)[:-4])
+    return {'ok': True, 'path': rel(path)}
 
 
 def api_sung(data):
     """Mark a Sunday as sung (it then counts in the history), or not."""
-    fp = sunday_path(data)
-    if not os.path.exists(fp):
-        raise ValueError(f'no Sunday file {os.path.basename(fp)}')
+    path = sunday_path(data)
+    if not os.path.exists(path):
+        raise ValueError(f'no Sunday file {os.path.basename(path)}')
     yes = data.get('sung', True) is not False
-    lines = [l for l in paths.read(fp).splitlines() if not l.strip().lower().startswith('sung:')]
+    lines = [line for line in paths.read(path).splitlines() if not line.strip().lower().startswith('sung:')]
     if yes:
         lines.append('sung:    yes')
-    open(fp, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
-    history.record([fp], ('Marked as sung: ' if yes else 'Marked as not sung: ') + os.path.basename(fp)[:-4])
+    open(path, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    history.record([path], ('Marked as sung: ' if yes else 'Marked as not sung: ') + os.path.basename(path)[:-4])
     rebuild()
     return {'ok': True}
 
@@ -127,19 +127,19 @@ def api_sung(data):
 def api_commit(data):
     """Sync with GitHub: bring in what's new there, send what's new here."""
     msg = (data.get('message') if isinstance(data.get('message'), str) else '') or 'Changes made outside Precentor'
-    P = history.PROGRESS
-    P.update(done=0, total=history.SYNC_STEPS * len(history.repos()), step='starting')
+    progress = history.PROGRESS
+    progress.update(done=0, total=history.SYNC_STEPS * len(history.repos()), step='starting')
     try:
         with REBUILD:                                 # not while a rebuild is writing the pages
             ok, log = history.sync(msg.strip())
         if ok and (history.STALE.pop('site', None) or page_out_of_date()):   # (or an update came in)    # pages built on both sides: build them afresh, and send those too
-            P.update(total=P['total'] * 2 + 1)
+            progress.update(total=progress['total'] * 2 + 1)
             history.step('building the pages again with what came in')
             rebuild('after bringing in changes')
             with REBUILD:
                 history.sync(msg.strip())
     finally:
-        P.update(done=P['total'], step='done')
+        progress.update(done=progress['total'], step='done')
     if ok and code_changed():                        # the update brought new tools: this launcher still runs the old
         threading.Timer(0.5, restart).start()
         return {'ok': ok, 'log': log, 'restarting': True}
@@ -163,14 +163,14 @@ def api_undo(data):
 def api_anthem(data):
     """Keep an anthem's words (parish/anthems/)."""
     import service
-    one_line = lambda k: ' '.join(text_arg(data, k, required=False).split())
+    one_line = lambda key: ' '.join(text_arg(data, key, required=False).split())
     title = one_line('title')
     if not title:
         raise ValueError('the anthem needs a title')
-    f = service.write_anthem(title, one_line('composer'), one_line('source'), text_arg(data, 'text', required=False))
-    history.record([f], 'Anthem words: ' + title)
+    path = service.write_anthem(title, one_line('composer'), one_line('source'), text_arg(data, 'text', required=False))
+    history.record([path], 'Anthem words: ' + title)
     rebuild_later()
-    return {'ok': True, 'file': rel(f)}
+    return {'ok': True, 'file': rel(path)}
 
 
 def api_observed(data):
@@ -226,27 +226,27 @@ def _save_library_or_unplace(rows, message, placed):
 
 def _save_library(rows, message):
     import library
-    f = library.write(rows)
-    if library.in_git(f):                  # elsewhere (beside the scores) a dated copy is kept instead
-        history.record([f], message)
+    path = library.write(rows)
+    if library.in_git(path):                  # elsewhere (beside the scores) a dated copy is kept instead
+        history.record([path], message)
     rebuild_later('the music library')
-    return f
+    return path
 
 
 def api_library_add(data):
     """Add a piece to the library, or fill in the one there; with a PDF (base64), put it in the score folder."""
     import base64, library
     row = data.get('row') if isinstance(data.get('row'), dict) else {}
-    rows, r, new = library.add(row)
+    rows, saved, new = library.add(row)
     if data.get('pdf'):
-        if r['File']:
-            raise ValueError(f"{library.piece(r)} already has a PDF: {r['File']}")
-        r['File'], r['Format'] = library.place_pdf(r, base64.b64decode(text_arg(data, 'pdf'))), r['Format'] or 'PDF'
-        placed = library.score_path(r['File'])
+        if saved['File']:
+            raise ValueError(f"{library.piece(saved)} already has a PDF: {saved['File']}")
+        saved['File'], saved['Format'] = library.place_pdf(saved, base64.b64decode(text_arg(data, 'pdf'))), saved['Format'] or 'PDF'
+        placed = library.score_path(saved['File'])
     else:
         placed = None
-    _save_library_or_unplace(rows, ('Library: added ' if new else 'Library: ') + library.piece(r), placed)
-    return {'ok': True, 'row': r, 'new': new}
+    _save_library_or_unplace(rows, ('Library: added ' if new else 'Library: ') + library.piece(saved), placed)
+    return {'ok': True, 'row': saved, 'new': new}
 
 
 def api_library_save(data):
@@ -261,32 +261,32 @@ def api_library_save(data):
     got = library.plugin_save(library.clean(row), pdf)
     if got:                                              # it keeps the piece; this catalog keeps the rest of it
         kept, said = got
-        row = dict(row) | {k: kept[k] for k in ('ID', 'File', 'Format') if kept.get(k)}
+        row = dict(row) | {key: kept[key] for key in ('ID', 'File', 'Format') if kept.get(key)}
         if old_id and kept.get('ID') and kept['ID'] != old_id:      # a piece of ours is now one of the plugin's
             mine = library.by_id(rows, old_id)
             if mine:
                 mine['ID'] = kept['ID']
-            lk = library.links()
-            if any(v == old_id for v in lk.values()):
-                library.write_links({k: kept['ID'] if v == old_id else v for k, v in lk.items()})
+            links = library.links()
+            if any(value == old_id for value in links.values()):
+                library.write_links({key: kept['ID'] if value == old_id else value for key, value in links.items()})
         pdf = None
-    rows, r, new = library.save(row, rows)
+    rows, saved, new = library.save(row, rows)
     placed = None
     if pdf:
-        if r['File'] and library.score_path(r['File']):
-            raise ValueError(f"{library.piece(r)} already has a PDF: {r['File']}")
-        r['File'], r['Format'] = library.place_pdf(r, pdf), r['Format'] or 'PDF'
-        placed = library.score_path(r['File'])
-    files = [_save_library_or_unplace(rows, ('Library: added ' if new else 'Library: changed ') + library.piece(r), placed)]
+        if saved['File'] and library.score_path(saved['File']):
+            raise ValueError(f"{library.piece(saved)} already has a PDF: {saved['File']}")
+        saved['File'], saved['Format'] = library.place_pdf(saved, pdf), saved['Format'] or 'PDF'
+        placed = library.score_path(saved['File'])
+    files = [_save_library_or_unplace(rows, ('Library: added ' if new else 'Library: changed ') + library.piece(saved), placed)]
     rec = text_arg(data, 'record').strip() if data.get('record') else ''
-    if rec and library.norm(rec) != library.norm(library.piece(r)):
-        lk = library.links()
-        if lk.get(rec) != r['ID']:
-            lk[rec] = r['ID']
-            f = library.write_links(lk)
-            if library.in_git(f):
-                history.record([f], f'Library: {rec} is {library.piece(r)}')
-    return {'ok': True, 'row': r, 'new': new, 'said': said, 'links': library.links(),
+    if rec and library.norm(rec) != library.norm(library.piece(saved)):
+        links = library.links()
+        if links.get(rec) != saved['ID']:
+            links[rec] = saved['ID']
+            path = library.write_links(links)
+            if library.in_git(path):
+                history.record([path], f'Library: {rec} is {library.piece(saved)}')
+    return {'ok': True, 'row': saved, 'new': new, 'said': said, 'links': library.links(),
             'rows': library.rows_for_page(rows)}
 
 
@@ -309,7 +309,7 @@ def api_library_keep(data):
     """Keep what a scan found: new rows (as checked on the page) and the files that moved."""
     import library
     rows = library.read()
-    library.apply_moves(rows, [m for m in data.get('moved') or [] if isinstance(m, list) and len(m) == 2])
+    library.apply_moves(rows, [move for move in data.get('moved') or [] if isinstance(move, list) and len(move) == 2])
     n = 0
     for row in data.get('rows') or []:
         if isinstance(row, dict):
@@ -322,13 +322,13 @@ def api_library_keep(data):
 def api_score(data):
     """Open a piece's PDF on this computer."""
     import library
-    p = library.score_path(text_arg(data, 'file'))
-    if not p:
+    path = library.score_path(text_arg(data, 'file'))
+    if not path:
         raise ValueError('that PDF is not in a score folder on this computer')
     if sys.platform.startswith('win'):
-        os.startfile(p)
+        os.startfile(path)
     else:
-        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', p])
+        subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', path])
     return {'ok': True}
 
 
@@ -343,23 +343,23 @@ def api_text(data):
         raise ValueError(f'no text {name}')
     try:
         new = pointed.parse('x\n' + text_arg(data, 'block'))['verses']
-    except Exception as e:
-        return {'ok': False, 'error': f'cannot read the verse: {e}'}
+    except Exception as error:
+        return {'ok': False, 'error': f'cannot read the verse: {error}'}
     if len(new) != 1 or str(new[0]['n']) != n:
         return {'ok': False, 'error': 'keep exactly one verse, with the same number'}
-    v = new[0]
-    shown = [v['n'], int(v['dagger']), [[l['text'], l['half'], int(l['wrap'])] for l in v['lines']]]
-    problems = check_texts.verse_problems(name + '.txt', v)
+    verse = new[0]
+    shown = [verse['n'], int(verse['dagger']), [[line['text'], line['half'], int(line['wrap'])] for line in verse['lines']]]
+    problems = check_texts.verse_problems(name + '.txt', verse)
     if problems:
         return {'ok': False, 'error': '; '.join(problems)}
     if data.get('check'):
         return {'ok': True, 'verse': shown}
     doc = pointed.load(src)
-    doc['comments'] = [c for c in doc['comments'] if 'unpointed' not in c.lower()]
-    i = next((k for k, x in enumerate(doc['verses']) if str(x['n']) == n), None)
+    doc['comments'] = [comment for comment in doc['comments'] if 'unpointed' not in comment.lower()]
+    i = next((index for index, x in enumerate(doc['verses']) if str(x['n']) == n), None)
     if i is None:
         raise ValueError(f'{name} has no verse {n}')
-    doc['verses'][i] = v
+    doc['verses'][i] = verse
     path = os.path.join(paths.OWN_TEXTS, name + '.txt')        # pointing is the parish's own: saved there
     original = os.path.join(paths.ORIGINALS, name + '.txt')
     os.makedirs(paths.ORIGINALS, exist_ok=True)
@@ -367,8 +367,8 @@ def api_text(data):
     if not os.path.exists(original):
         shutil.copy(src, original)
         kept = [original]
-    with open(path, 'w', encoding='utf-8') as fh:
-        fh.write(pointed.write(doc))
+    with open(path, 'w', encoding='utf-8') as file:
+        file.write(pointed.write(doc))
     history.record([path] + kept, f"Pointing: {name.replace('_', ' ')} v. {n}")
     rebuild_later()
     return {'ok': True, 'verse': shown}
@@ -381,12 +381,12 @@ def api_check(data):
 
 def api_build(data):
     """Build a Sunday's PDF (and images): the files made, for links."""
-    fp = sunday_path(data)
-    name = os.path.basename(fp)[:-4]
-    code, out = run(['build.py', fp] + (['--pdf-only'] if data.get('pdfOnly') else []))
+    path = sunday_path(data)
+    name = os.path.basename(path)[:-4]
+    code, out = run(['build.py', path] + (['--pdf-only'] if data.get('pdfOnly') else []))
     outdir = os.path.join(paths.OUTPUT, name)
-    files = sorted(rel(os.path.join(dp, f)) for dp, _, fs in os.walk(outdir) for f in fs
-                   if f.endswith(('.pdf', '.jpg'))) if os.path.isdir(outdir) else []
+    files = sorted(rel(os.path.join(folder, file_name)) for folder, _, names in os.walk(outdir) for file_name in names
+                   if file_name.endswith(('.pdf', '.jpg'))) if os.path.isdir(outdir) else []
     if code == 0:
         rebuild('built ' + name)                 # refresh history and "coming up"
     return {'ok': code == 0, 'log': out, 'files': files}
@@ -404,8 +404,8 @@ def chant_text(data):
     """The chant's file with the editor's parts put in: the saved file, or a new one from the template."""
     import chantedit
     name = chant_name(data)
-    f = paths.chant_file(name)
-    text = paths.read(f) if f else chantedit.template(text_arg(data, 'credit', required=False))
+    path = paths.chant_file(name)
+    text = paths.read(path) if path else chantedit.template(text_arg(data, 'credit', required=False))
     if not isinstance(data.get('parts'), dict) or data['parts'] == chantedit.parts(text):
         return name, text                          # nothing changed: the file as it is, spacing and all
     return name, chantedit.apply(text, data['parts'])
@@ -440,13 +440,13 @@ def api_chant_save(data):
     private = bool(data.get('private'))
     if new and data.get('details') is None:
         raise ValueError('a new chant needs its details (composer, key…)')
-    f, problems = chantedit.save_music(name, text, private)
-    files = [f]
+    path, problems = chantedit.save_music(name, text, private)
+    files = [path]
     if new or isinstance(data.get('details'), dict):
         files.append(chantedit.save_details(name, data.get('details') or {}, private))
     history.record(files, ('New chant: ' if new else 'Chant music: ') + name)
     rebuild_later()
-    return {'ok': True, 'problems': problems, 'file': rel(f)}
+    return {'ok': True, 'problems': problems, 'file': rel(path)}
 
 
 def api_chant_details(data):
@@ -458,8 +458,8 @@ def api_chant_details(data):
     fields = data.get('fields')
     if not isinstance(fields, dict):
         raise ValueError('fields: the facts to write')
-    p = chantedit.save_details(name, fields)
-    history.record([p], 'Chant details: ' + name)
+    path = chantedit.save_details(name, fields)
+    history.record([path], 'Chant details: ' + name)
     rebuild_later()
     return {'ok': True}
 
@@ -477,23 +477,23 @@ def api_chant_import(data):
     name = os.path.basename(filename)[:80] or 'the file'
     try:
         parts, info = musicxml.to_parts(raw, filename)
-    except ValueError as e:                      # a score it can't make a chant of says why
-        return {'ok': False, 'error': f'{name}: {e}'}
-    except Exception as e:                       # a fault in the importer: said so, with the details here
+    except ValueError as error:                      # a score it can't make a chant of says why
+        return {'ok': False, 'error': f'{name}: {error}'}
+    except Exception as error:                       # a fault in the importer: said so, with the details here
         import traceback
         traceback.print_exc()
-        return {'ok': False, 'error': f'{name}: the importer failed ({type(e).__name__}: {e}); '
+        return {'ok': False, 'error': f'{name}: the importer failed ({type(error).__name__}: {error}); '
                                       'the launcher\'s window has the details'}
     return {'ok': True, 'parts': parts, 'composer': info['composer'], 'title': info['title'], 'warnings': info['warnings']}
 
 
-def get_chant_img(q):
+def get_chant_img(query):
     import chantedit
-    f = os.path.basename(q.get('f', [''])[0])
-    p = os.path.join(chantedit.PREVIEWS, f)
-    if not re.fullmatch(r'[0-9a-f]{16}\.png', f) or not os.path.exists(p):
+    name = os.path.basename(query.get('f', [''])[0])
+    path = os.path.join(chantedit.PREVIEWS, name)
+    if not re.fullmatch(r'[0-9a-f]{16}\.png', name) or not os.path.exists(path):
         raise ValueError('no such picture')
-    return p
+    return path
 
 
 ROUTES = {'/api/chant/open': api_chant_open, '/api/chant/preview': api_chant_preview, '/api/chant/save': api_chant_save,
@@ -506,9 +506,9 @@ ROUTES = {'/api/chant/open': api_chant_open, '/api/chant/preview': api_chant_pre
           '/api/check': api_check, '/api/build': api_build}
 
 
-def get_sunday(q):
-    fp = os.path.join(paths.SUNDAYS, safe_name(q.get('name', [''])[0]) + '.txt')
-    return {'exists': os.path.exists(fp), 'text': paths.read(fp) if os.path.exists(fp) else ''}
+def get_sunday(query):
+    path = os.path.join(paths.SUNDAYS, safe_name(query.get('name', [''])[0]) + '.txt')
+    return {'exists': os.path.exists(path), 'text': paths.read(path) if os.path.exists(path) else ''}
 
 
 def api_setup(data):
@@ -531,35 +531,35 @@ def restart():
     SERVING['srv'].shutdown()
 
 
-def get_ping(q):
+def get_ping(query):
     if paths.PARISH:
         import library                              # the built page may come from another computer
         return {'ok': True, 'setup': False, 'library': library.folder_status()}
     import setup                                    # no parish folder yet: what the first-run form offers
-    return {'ok': True, 'setup': True, 'feasts': [{'key': k, 'name': n, 'date': md} for md, k, n in setup.FEASTS]}
+    return {'ok': True, 'setup': True, 'feasts': [{'key': key, 'name': n, 'date': month_day} for month_day, key, n in setup.FEASTS]}
 
 
 ROUTES['/api/setup'] = api_setup
 
 
-def get_summary(q):
+def get_summary(query):
     """The planned services as plain text (tools/summary.py): from a date (?from=YYYY-MM-DD), or all (?all=1)."""
     import summary
-    start = (q.get('from') or [''])[0]
+    start = (query.get('from') or [''])[0]
     if start and not re.fullmatch(r'\d{4}-\d{2}-\d{2}', start):
         raise ValueError('from: a date, YYYY-MM-DD')
-    return {'text': summary.summary(start or None, bool((q.get('all') or [''])[0]), today=start or None)}
+    return {'text': summary.summary(start or None, bool((query.get('all') or [''])[0]), today=start or None)}
 
 
-GETS = {'/api/sync/progress': lambda q: dict(history.PROGRESS), '/api/ping': get_ping, '/api/git': lambda q: {'repos': history.pending()},
-        '/api/history': lambda q: {'changes': history.changes()}, '/api/sunday': get_sunday,
+GETS = {'/api/sync/progress': lambda query: dict(history.PROGRESS), '/api/ping': get_ping, '/api/git': lambda q: {'repos': history.pending()},
+        '/api/history': lambda query: {'changes': history.changes()}, '/api/sunday': get_sunday,
         '/api/summary': get_summary}
 
 
 # ------------------------------------------------------------------ the server
 class Handler(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *a, **k):
-        super().__init__(*a, directory=ROOT, **k)
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=ROOT, **kwargs)
 
     def log_message(self, fmt, *args):
         pass
@@ -589,17 +589,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if not self.ours():
             return self.reply({'error': 'local pages only'}, 403)
-        u = urllib.parse.urlparse(self.path)
-        if u.path == '/':
+        url = urllib.parse.urlparse(self.path)
+        if url.path == '/':
             self.send_response(302)
             self.send_header('Location', SITE_URL)
             self.end_headers()
             return
-        if u.path == '/api/chant/img':                 # a picture of a chant being edited (not in the site)
+        if url.path == '/api/chant/img':                 # a picture of a chant being edited (not in the site)
             try:
-                body = open(get_chant_img(urllib.parse.parse_qs(u.query)), 'rb').read()
-            except ValueError as e:
-                return self.reply({'error': str(e)}, 404)
+                body = open(get_chant_img(urllib.parse.parse_qs(url.query)), 'rb').read()
+            except ValueError as error:
+                return self.reply({'error': str(error)}, 404)
             self.send_response(200)
             self.send_header('Content-Type', 'image/png')
             self.send_header('Content-Length', str(len(body)))
@@ -607,21 +607,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if u.path in GETS:
+        if url.path in GETS:
             try:
-                return self.reply(GETS[u.path](urllib.parse.parse_qs(u.query)))
-            except ValueError as e:
-                return self.reply({'error': str(e)}, 400)
-        if u.path == SITE_URL and not REBUILD.locked() and built_before_today():
+                return self.reply(GETS[url.path](urllib.parse.parse_qs(url.query)))
+            except ValueError as error:
+                return self.reply({'error': str(error)}, 400)
+        if url.path == SITE_URL and not REBUILD.locked() and built_before_today():
             rebuild('on a new day')
-        target = os.path.realpath(self.translate_path(u.path))
-        if not any(target == os.path.realpath(d) or target.startswith(os.path.realpath(d) + os.sep) for d in SERVED):
+        target = os.path.realpath(self.translate_path(url.path))
+        if not any(target == os.path.realpath(folder) or target.startswith(os.path.realpath(folder) + os.sep) for folder in SERVED):
             return self.reply({'error': 'not found'}, 404)
         return super().do_GET()
 
     def end_headers(self):
         # the page and data.js change whenever Precentor is rebuilt: the browser must ask again, not reuse an old copy
-        if not any(h.lower().startswith(b'cache-control') for h in getattr(self, '_headers_buffer', [])):
+        if not any(header.lower().startswith(b'cache-control') for header in getattr(self, '_headers_buffer', [])):
             self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
 
@@ -649,12 +649,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if handler:
                 return self.reply(handler(data, {'safe_name': safe_name, 'root': ROOT, 'record': history.record,
                                                  'rebuild': rebuild}))
-        except (KeyError, ValueError) as e:
-            return self.reply({'error': str(e)}, 400)
+        except (KeyError, ValueError) as error:
+            return self.reply({'error': str(error)}, 400)
         except subprocess.TimeoutExpired:
             return self.reply({'error': 'timed out'}, 500)
-        except Exception as e:                  # anything else: say what, so the page isn't left waiting
-            return self.reply({'error': f'{type(e).__name__}: {e}'}, 500)
+        except Exception as error:                  # anything else: say what, so the page isn't left waiting
+            return self.reply({'error': f'{type(error).__name__}: {error}'}, 500)
         return self.reply({'error': 'unknown request'}, 404)
 
 
@@ -671,15 +671,15 @@ class Server(http.server.ThreadingHTTPServer):
 def page_out_of_date():
     """Whether the page was built by other code than this (a Sync brought in an update, say)."""
     import browser
-    p = os.path.join(paths.SITE, 'data.js')
-    return os.path.exists(p) and f'"pageSignature":"{browser.page_signature()}"' not in paths.read(p)
+    path = os.path.join(paths.SITE, 'data.js')
+    return os.path.exists(path) and f'"pageSignature":"{browser.page_signature()}"' not in paths.read(path)
 
 
 def built_before_today():
     """Whether the page was built on an earlier day: a Sunday may have passed since (its "Mark as sung", the
     imported record's psalm for it, what's coming up), so it is built again before it is shown."""
-    p = os.path.join(paths.SITE, 'data.js')
-    return os.path.exists(p) and f'"builtOn":"{dt.date.today().isoformat()}"' not in paths.read(p)
+    path = os.path.join(paths.SITE, 'data.js')
+    return os.path.exists(path) and f'"builtOn":"{dt.date.today().isoformat()}"' not in paths.read(path)
 
 
 def main():
@@ -725,25 +725,25 @@ RESTART = 3                                          # main()'s exit code for "s
 def install_packages():
     """What the launchers do before starting: the Python packages the tools and the plugins need (quick when
     nothing is missing). Run again before a restart, since an update may need a new one."""
-    for r in [os.path.join(ROOT, 'requirements.txt')] + sorted(
-            os.path.join(paths.PARISH, 'plugins', p, 'requirements.txt') for p in
+    for requirements in [os.path.join(ROOT, 'requirements.txt')] + sorted(
+            os.path.join(paths.PARISH, 'plugins', plugin, 'requirements.txt') for plugin in
             (os.listdir(os.path.join(paths.PARISH, 'plugins')) if paths.PARISH and
              os.path.isdir(os.path.join(paths.PARISH, 'plugins')) else [])):
-        if os.path.exists(r) and subprocess.call([PY, '-m', 'pip', 'install', '-q', '--disable-pip-version-check',
-                                                  '-r', r]) != 0:
-            print(f'could not install the packages in {rel(r)} (see above)')
+        if os.path.exists(requirements) and subprocess.call([PYTHON, '-m', 'pip', 'install', '-q', '--disable-pip-version-check',
+                                                  '-r', requirements]) != 0:
+            print(f'could not install the packages in {rel(requirements)} (see above)')
 
 
 def supervise():
     """Run the launcher (main) in a process of its own, and start a fresh one each time it asks to be started again:
     one copy at a time, whatever the computer (Windows has no exec, and a copy started from inside the old one
     would keep the old one waiting, memory and all)."""
-    args = [a for a in sys.argv[1:] if a != '--serve']
+    args = [arg for arg in sys.argv[1:] if arg != '--serve']
     while True:
-        child = subprocess.Popen([PY, os.path.abspath(__file__), '--serve'] + args)
+        child = subprocess.Popen([PYTHON, os.path.abspath(__file__), '--serve'] + args)
         if os.name != 'nt':                          # stopped from outside (kill): stop the one it runs too
             import signal
-            signal.signal(signal.SIGTERM, lambda *a: (child.terminate(), sys.exit(0)))
+            signal.signal(signal.SIGTERM, lambda *args: (child.terminate(), sys.exit(0)))
         while True:
             try:
                 code = child.wait()

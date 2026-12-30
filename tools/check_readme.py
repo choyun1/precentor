@@ -17,16 +17,16 @@ def main():
     problems = []
     box = re.search(r'<table><tr><td>(.*?)</td></tr></table>', text, re.S)
     listed = re.findall(r'\]\(#([^)]+)\)', box.group(1)) if box else []
-    sections = [anchor(h) for h in re.findall(r'^## (.+)$', text, re.M)]
+    sections = [anchor(heading) for heading in re.findall(r'^## (.+)$', text, re.M)]
     if listed != sections:
         problems.append(f'the Contents box lists {listed}\n  but the sections are {sections}')
     for target in re.findall(r'\]\(([^)#\s]+)(?:#[^)]*)?\)|src="([^"]+)"', text):
-        t = next(x for x in target if x)
-        if not t.startswith(('http://', 'https://')) and not os.path.exists(os.path.join(ROOT, t)):
-            problems.append(f'link to a missing file: {t}')
-    for a in re.findall(r'\]\(#([^)]+)\)', text):
-        if a not in sections:
-            problems.append(f'link to a missing section: #{a}')
+        link = next(x for x in target if x)
+        if not link.startswith(('http://', 'https://')) and not os.path.exists(os.path.join(ROOT, link)):
+            problems.append(f'link to a missing file: {link}')
+    for section in re.findall(r'\]\(#([^)]+)\)', text):
+        if section not in sections:
+            problems.append(f'link to a missing section: #{section}')
     print('\n'.join(problems) or f'README: {len(sections)} sections, all in the Contents box; links fine')
     return 1 if problems else 0
 

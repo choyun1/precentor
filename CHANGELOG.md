@@ -6,6 +6,10 @@ history.
 
 ## Unreleased
 
+- The tools' and the page's local names are now words (for example `match` instead of `m`, `chant` instead of
+  `c`). 1,135 lines of the page's scripts and 2,742 lines of the Python tools and tests change. What the
+  tools and the page do is unchanged: the unit tests and the headless page check (`tests/ui_check.mjs`) pass as
+  before.
 - Wording on the page: some hints that were a label and a colon are now full sentences (for example "Showing the
   first 80: narrow the filters to see others." is now "Only the first 80 are shown. Narrow the filters to see the
   others."), the Sync tooltip's list is written in sentences, and lists of three or more take the Oxford comma

@@ -26,10 +26,10 @@ ANCHOR = re.compile(r'<a\b[^>]*href="[^"]*lectionary-post/(\d+)\?date=(\d{4}-\d{
 STOP = {'the', 'of', 'a', 'b', 'c', 'day', 'and', 'in', 'our', 'lord', 'saint'}
 
 
-def month_page(y, m):
-    req = urllib.request.Request(f'{lectionary.SITE}/{y}/{m}', headers={'User-Agent': 'precentor (lectionary links)'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read().decode('utf-8', 'replace')
+def month_page(year, month):
+    req = urllib.request.Request(f'{lectionary.SITE}/{year}/{month}', headers={'User-Agent': 'precentor (lectionary links)'})
+    with urllib.request.urlopen(req, timeout=60) as response:
+        return response.read().decode('utf-8', 'replace')
 
 
 def anchors(page):
@@ -41,78 +41,78 @@ def anchors(page):
     return out
 
 
-def words(s):
-    return {w for w in re.findall(r'[a-z]+', s.lower()) if w not in STOP}
+def words(text):
+    return {word for word in re.findall(r'[a-z]+', text.lower()) if word not in STOP}
 
 
-def best(cands, label, d):
+def best(cands, label, day):
     """The link for the appointed day among a date's links (a saint may share the date)."""
-    def score(c):
-        post, date, year, title = c
-        sc = 10 * len(words(label) & words(title))       # the day's own name first (All Saints on a Sunday)
-        if d.weekday() == 6 and 'sunday' in title.lower():
-            sc += 2
+    def score(candidate):
+        post, date, year, title = candidate
+        points = 10 * len(words(label) & words(title))       # the day's own name first (All Saints on a Sunday)
+        if day.weekday() == 6 and 'sunday' in title.lower():
+            points += 2
         if '/' in year:                       # Sundays and the principal feasts carry the office year too
-            sc += 1
-        return sc
+            points += 1
+        return points
     return max(cands, key=score)
 
 
 def main():
-    a = [int(x) for x in sys.argv[1:3]]
+    start = [int(x) for x in sys.argv[1:3]]
     today = dt.date.today()
-    first = a[0] if a else today.year - 1
-    last = a[1] if len(a) > 1 else today.year + 2
+    first = start[0] if start else today.year - 1
+    last = start[1] if len(start) > 1 else today.year + 2
     rows = lectionary.table()
     found = {}
     if os.path.exists(OUT):
-        for r in csv.DictReader(open(OUT, encoding='utf-8')):
-            found[(r['key'], r['year'])] = (r['post'], r['title'])
-    months = [(first, 11), (first, 12)] + [(y, m) for y in range(first + 1, last + 1) for m in range(1, 13)]
+        for row in csv.DictReader(open(OUT, encoding='utf-8')):
+            found[(row['key'], row['year'])] = (row['post'], row['title'])
+    months = [(first, 11), (first, 12)] + [(y, month) for y in range(first + 1, last + 1) for month in range(1, 13)]
     new = 0
 
     def save():
-        with open(OUT, 'w', newline='', encoding='utf-8') as fh:
-            w = csv.writer(fh)
-            w.writerow(['key', 'year', 'post', 'title'])
-            for (k, yr), (post, title) in sorted(found.items(), key=lambda x: (x[0][1], x[0][0])):
-                w.writerow([k, yr, post, title])
+        with open(OUT, 'w', newline='', encoding='utf-8') as file:
+            writer = csv.writer(file)
+            writer.writerow(['key', 'year', 'post', 'title'])
+            for (key, year), (post, title) in sorted(found.items(), key=lambda x: (x[0][1], x[0][0])):
+                writer.writerow([key, year, post, title])
     try:
-        for y, m in months:
-            new += read_month(y, m, rows, found)
+        for y, month in months:
+            new += read_month(y, month, rows, found)
             save()
             time.sleep(0.5)
     except KeyboardInterrupt:
         print('stopped: what was found so far is saved')
-    keys = {(k, yr) for (k, yr) in rows}
+    keys = {(key, year) for (key, year) in rows}
     print(f'{len(found)} days linked ({new} new or changed); {len(keys - set(found))} of the psalm table\'s days not yet seen')
     import subprocess                               # Precentor's links are made when it's built
     print('rebuilding Precentor…')
     subprocess.run([sys.executable, os.path.join(TOOLS, 'browser.py')], cwd=ROOT)
 
 
-def read_month(y, m, rows, found):
+def read_month(year, month, rows, found):
     """Add one month's Sundays and feasts to found; returns how many were new or changed."""
     new = 0
     try:
-        page = month_page(y, m)
-    except Exception as e:
-        print(f'{y}-{m:02d}: could not read ({e})')
+        page = month_page(year, month)
+    except Exception as error:
+        print(f'{year}-{month:02d}: could not read ({error})')
         return 0
     by_date = {}
-    for c in anchors(page):
-        by_date.setdefault(c[1], []).append(c)
+    for anchor in anchors(page):
+        by_date.setdefault(anchor[1], []).append(anchor)
     for date, cands in by_date.items():
-        d = dt.date.fromisoformat(date)
-        ap = lectionary.appointed(d, rows)
-        if not ap['key']:
+        day = dt.date.fromisoformat(date)
+        appointed = lectionary.appointed(day, rows)
+        if not appointed['key']:
             continue
-        post, _, _, title = best(cands, ap['label'], d)
-        k = (ap['key'], ap['year'])
-        if found.get(k, (None,))[0] != post:
+        post, _, _, title = best(cands, appointed['label'], day)
+        key = (appointed['key'], appointed['year'])
+        if found.get(key, (None,))[0] != post:
             new += 1
-        found[k] = (post, title)
-    print(f'{y}-{m:02d}: {len(by_date)} days')
+        found[key] = (post, title)
+    print(f'{year}-{month:02d}: {len(by_date)} days')
     return new
 
 

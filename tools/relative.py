@@ -68,30 +68,30 @@ def _scheme_end(text, i):
                     return j + 1
         return len(text)
     if i < len(text) and text[i] == '"':
-        m = re.compile(r'"(?:\\.|[^"\\])*"').match(text, i)
-        return m.end() if m else len(text)
-    m = re.compile(r'[^\s{}<>()]*').match(text, i)
-    return m.end()
+        match = re.compile(r'"(?:\\.|[^"\\])*"').match(text, i)
+        return match.end() if match else len(text)
+    match = re.compile(r'[^\s{}<>()]*').match(text, i)
+    return match.end()
 
 
 def _tokens(text):
     """(kind, text, start, end) for each token, with Scheme values whole."""
     i = 0
     while i < len(text):
-        m = TOKEN.match(text, i)
-        kind = m.lastgroup
+        match = TOKEN.match(text, i)
+        kind = match.lastgroup
         if kind == 'scheme':
-            end = _scheme_end(text, m.end())
+            end = _scheme_end(text, match.end())
             yield 'scheme', text[i:end], i, end
             i = end
             continue
-        yield kind, m.group(0), i, m.end()
-        i = m.end()
+        yield kind, match.group(0), i, match.end()
+        i = match.end()
 
 
 def _is_note(word):
-    m = NOTE.match(word)
-    return m if m and m.group('name') in NAMES else None
+    match = NOTE.match(word)
+    return match if match and match.group('name') in NAMES else None
 
 
 def _skip_group(tokens, index):
@@ -148,8 +148,8 @@ def _relative_block(tokens, i):
         j += 1
     reference = STEPS.index('f')       # no starting pitch: from f, the first note reads as absolute
     if j < len(tokens) and tokens[j][0] == 'word' and _is_note(tokens[j][1]):
-        m = _is_note(tokens[j][1])
-        reference = 7 * _octave(m.group('marks')) + STEPS.index(m.group('name')[0])
+        note = _is_note(tokens[j][1])
+        reference = 7 * _octave(note.group('marks')) + STEPS.index(note.group('name')[0])
         j += 1
         while j < len(tokens) and tokens[j][1].isspace():
             j += 1
@@ -162,7 +162,7 @@ def _relative_block(tokens, i):
             depth -= 1
         elif kind == 'command' and tok in SKIP_GROUP:
             end = _skip_group(tokens, j + 1)
-            out.extend(t[1] for t in tokens[j:end])
+            out.extend(token[1] for token in tokens[j:end])
             j = end
             continue
         elif kind == 'command' and tok == '\\key':
@@ -177,17 +177,17 @@ def _relative_block(tokens, i):
             if skip_key:
                 skip_key = False
             else:
-                m = _is_note(tok)
-                name = ALIASES.get(m.group('name'), m.group('name'))
+                note = _is_note(tok)
+                name = ALIASES.get(note.group('name'), note.group('name'))
                 step = STEPS.index(name[0])
-                if m.group('check') is not None:
-                    octave = _octave(m.group('check')[1:])
+                if note.group('check') is not None:
+                    octave = _octave(note.group('check')[1:])
                 else:
-                    octave = _nearest_octave(reference, step) + _octave(m.group('marks'))
+                    octave = _nearest_octave(reference, step) + _octave(note.group('marks'))
                 reference = 7 * octave + step
                 if in_chord and chord_first is None:
                     chord_first = reference
-                tok = name + _marks(octave) + m.group('cautionary')
+                tok = name + _marks(octave) + note.group('cautionary')
         out.append(tok)
         j += 1
         if depth == 0 and kind in ('close', 'word'):
@@ -199,7 +199,7 @@ def to_relative(absolute):
     """Absolute pitches -> (the starting pitch, the same music for \\relative <starting pitch> { … }).
     The starting pitch is the c within a fourth of the first note, so the first note needs no octave marks."""
     tokens = list(_tokens(absolute))
-    notes = [i for i, t in enumerate(tokens) if t[0] == 'word' and _is_note(t[1])]
+    notes = [i for i, token in enumerate(tokens) if token[0] == 'word' and _is_note(token[1])]
     if not notes:
         return None, absolute
     first = _is_note(tokens[notes[0]][1])
@@ -211,7 +211,7 @@ def to_relative(absolute):
         kind, tok, _, _ = tokens[i]
         if kind == 'command' and tok in SKIP_GROUP:
             end = _skip_group(tokens, i + 1)
-            out.extend(t[1] for t in tokens[i:end])
+            out.extend(token[1] for token in tokens[i:end])
             i = end
             continue
         if kind == 'command' and tok == '\\key':
@@ -226,11 +226,11 @@ def to_relative(absolute):
             if skip_key:
                 skip_key = False
             else:
-                m = _is_note(tok)
-                name = ALIASES.get(m.group('name'), m.group('name'))
+                note = _is_note(tok)
+                name = ALIASES.get(note.group('name'), note.group('name'))
                 step = STEPS.index(name[0])
-                octave = _octave(m.group('marks'))
-                tok = name + _marks(octave - _nearest_octave(reference, step)) + m.group('cautionary')
+                octave = _octave(note.group('marks'))
+                tok = name + _marks(octave - _nearest_octave(reference, step)) + note.group('cautionary')
                 reference = 7 * octave + step
                 if in_chord and chord_first is None:
                     chord_first = reference

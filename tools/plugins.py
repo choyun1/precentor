@@ -29,30 +29,30 @@ import paths   # noqa: E402
 
 
 def folders():
-    d = os.path.join(paths.PARISH, 'plugins') if paths.PARISH else None
-    if not d or not os.path.isdir(d):
+    folder = os.path.join(paths.PARISH, 'plugins') if paths.PARISH else None
+    if not folder or not os.path.isdir(folder):
         return []
-    return [os.path.join(d, f) for f in sorted(os.listdir(d))
-            if os.path.isdir(os.path.join(d, f)) and not f.startswith(('.', '_'))]
+    return [os.path.join(folder, name) for name in sorted(os.listdir(folder))
+            if os.path.isdir(os.path.join(folder, name)) and not name.startswith(('.', '_'))]
 
 
 def _manifest(folder):
     out = {}
-    p = os.path.join(folder, 'plugin.txt')
-    if os.path.exists(p):
-        for line in paths.read(p).splitlines():
-            k, sep, v = line.split('#', 1)[0].partition(':')
+    path = os.path.join(folder, 'plugin.txt')
+    if os.path.exists(path):
+        for line in paths.read(path).splitlines():
+            key, sep, value = line.split('#', 1)[0].partition(':')
             if sep:
-                out[k.strip().lower()] = [x.strip().lower() for x in v.split(',') if x.strip()]
+                out[key.strip().lower()] = [x.strip().lower() for x in value.split(',') if x.strip()]
     return out
 
 
 def sunday_keys():
-    return {k for f in folders() for k in _manifest(f).get('sunday keys', [])}
+    return {key for folder in folders() for key in _manifest(folder).get('sunday keys', [])}
 
 
 def order_settings():
-    return {k for f in folders() for k in _manifest(f).get('order settings', [])}
+    return {key for folder in folders() for key in _manifest(folder).get('order settings', [])}
 
 
 _modules = None
@@ -65,19 +65,19 @@ def modules():
     global _modules
     if _modules is None:
         _modules = {}
-        for f in folders():
-            p = os.path.join(f, 'plugin.py')
-            if not os.path.exists(p):
+        for folder in folders():
+            path = os.path.join(folder, 'plugin.py')
+            if not os.path.exists(path):
                 continue
-            if f not in sys.path:
-                sys.path.insert(0, f)
-            name = os.path.basename(f)
+            if folder not in sys.path:
+                sys.path.insert(0, folder)
+            name = os.path.basename(folder)
             try:
-                spec = importlib.util.spec_from_file_location(f'precentor_plugin_{name}', p)
+                spec = importlib.util.spec_from_file_location(f'precentor_plugin_{name}', path)
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
-            except Exception as e:
-                ERRORS[name] = f'{type(e).__name__}: {e}'
+            except Exception as error:
+                ERRORS[name] = f'{type(error).__name__}: {error}'
                 sys.stderr.write(f'  plugin {name} did not load: {ERRORS[name]}\n')
                 continue
             _modules[name] = mod
@@ -85,17 +85,17 @@ def modules():
 
 
 def routes():
-    return {path: fn for m in modules().values() for path, fn in getattr(m, 'ROUTES', {}).items()}
+    return {path: handler for module in modules().values() for path, handler in getattr(module, 'ROUTES', {}).items()}
 
 
 def data():
     out = {}
-    for name, m in modules().items():
-        if hasattr(m, 'data'):
+    for name, module in modules().items():
+        if hasattr(module, 'data'):
             try:
-                out[name] = m.data()
-            except Exception as e:                       # a broken plugin shouldn't stop the page
-                out[name] = {'error': str(e)}
+                out[name] = module.data()
+            except Exception as error:                       # a broken plugin shouldn't stop the page
+                out[name] = {'error': str(error)}
     out.update({name: {'error': err} for name, err in ERRORS.items()})
     return out
 
@@ -103,8 +103,8 @@ def data():
 def scripts():
     """The plugins' JavaScript, to add to the page."""
     out = []
-    for f in folders():
-        p = os.path.join(f, 'plugin.js')
-        if os.path.exists(p):
-            out.append(f'// plugin: {os.path.basename(f)}\n' + paths.read(p))
+    for folder in folders():
+        path = os.path.join(folder, 'plugin.js')
+        if os.path.exists(path):
+            out.append(f'// plugin: {os.path.basename(folder)}\n' + paths.read(path))
     return '\n'.join(out)

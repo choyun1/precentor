@@ -43,8 +43,28 @@ people and says how it's used.
   them in the OS keyring or `~/.precentor/`.
 - Saving in the planner makes real git commits in `parish/` (`tools/history.py`). When testing against a real
   parish folder, undo those commits afterward.
+- A change to existing output (a PDF, the page, a suggestion) is tested, noted in `CHANGELOG.md` with its size, and
+  said in the pull request.
+
+## General working rules (a fallback)
+
+Load Cho's working-rules skill (`anthropic-skills:working-rules`) first, when it is available. This section is a
+short copy of its main rules for agents that don't have the skill. Where this section and the skill differ, the
+skill is right, and this section should be corrected to match it. The project rules above stay as they are.
+
+- Say only what was checked. A claim says what was compared with what, by which measure, and where the number came
+  from; a guess is labeled as a guess.
+- Before anything bigger than a fix, write the options, a recommendation, and the reasons, and wait for Cho's answer.
+- Write public text (the README, the page, issues) plainly, in complete sentences, as a researcher explains something
+  to a student. Avoid taglines and verbless fragments, make headings say what the section covers, and say each
+  thing once.
+- Use American spelling (favorite, color, catalog; St. Peter's), as the Episcopal Church does, and the Oxford comma
+  ("pitch, loudness, and timbre"). Quoted text and titles keep their own spelling and punctuation.
+- Open a GitHub issue for any bug or idea that isn't done right away, and label it with the repository's existing
+  labels (ask Cho before creating a new label). A pull request that finishes one says `Closes #N`.
+- Work on a branch and open a pull request; Cho reviews and merges each one.
 - Commits are authored as Adrian Cho, with a `Co-Authored-By` trailer for the AI assistant. A cloud container
   defaults to another name, so set `git config user.name "Adrian Cho"` and Cho's email before the first commit.
-- Work on a branch and open a pull request; Cho reviews and merges each one. A change to existing output (a PDF,
-  the page, a suggestion) is tested, noted in `CHANGELOG.md` with its size, and said in the pull request.
-- Use American spelling everywhere (favorite, color, catalog; St. Peter's), as the Episcopal Church does.
+- Code gives its reasons in words, and names are readable, locals included (the field's standard short names, such
+  as `i` and `j` for indices, are fine).
+- Be open about AI assistance in public work.

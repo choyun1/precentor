@@ -17,8 +17,8 @@ Without a parish folder the tools still work, using the precentor folder for tho
 import csv, functools, os, re
 
 CORE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-_p = os.path.join(CORE, 'parish')
-PARISH = _p if os.path.isdir(_p) else None
+_parish = os.path.join(CORE, 'parish')
+PARISH = _parish if os.path.isdir(_parish) else None
 HOME = PARISH or CORE                       # where the parish's own files go
 
 PARISH_TXT = os.path.join(HOME, 'parish.txt')
@@ -40,44 +40,44 @@ NOTE_COLUMNS = ['Chant', 'Rating', 'Mood', 'Notes', 'Pin']    # Pin: favorite, t
 
 def read(path):
     """A text file's contents (UTF-8)."""
-    with open(path, encoding='utf-8') as fh:
-        return fh.read()
+    with open(path, encoding='utf-8') as file:
+        return file.read()
 
 
 def text_file(name):
     """The text a name refers to (e.g. Psalm_019): the parish's pointed copy if it has one."""
-    for d in reversed(TEXT_DIRS):
-        p = os.path.join(d, name + '.txt')
-        if os.path.exists(p):
-            return p
+    for folder in reversed(TEXT_DIRS):
+        path = os.path.join(folder, name + '.txt')
+        if os.path.exists(path):
+            return path
     return None
 
 
 def text_names():
     """Every text, by name, from both folders."""
     out = set()
-    for d in TEXT_DIRS:
-        if os.path.isdir(d):
-            out |= {f[:-4] for f in os.listdir(d) if f.endswith('.txt')}
+    for folder in TEXT_DIRS:
+        if os.path.isdir(folder):
+            out |= {name[:-4] for name in os.listdir(folder) if name.endswith('.txt')}
     return sorted(out)
 
 
 def chant_file(name):
-    for d in reversed(CHANT_DIRS):           # a parish copy wins over the public one
-        p = os.path.join(d, name + '.ly')
-        if os.path.exists(p):
-            return p
+    for folder in reversed(CHANT_DIRS):           # a parish copy wins over the public one
+        path = os.path.join(folder, name + '.ly')
+        if os.path.exists(path):
+            return path
     return None
 
 
 def alias_rows():
     """The rows of each chants/aliases.csv: Alias, Chant, Shift, Source."""
     out = []
-    for d in CHANT_DIRS:
-        p = os.path.join(d, 'aliases.csv')
-        if os.path.exists(p):
-            with open(p, encoding='utf-8', newline='') as fh:
-                out += list(csv.DictReader(l for l in fh if not l.startswith('#')))
+    for folder in CHANT_DIRS:
+        path = os.path.join(folder, 'aliases.csv')
+        if os.path.exists(path):
+            with open(path, encoding='utf-8', newline='') as file:
+                out += list(csv.DictReader(line for line in file if not line.startswith('#')))
     return out
 
 
@@ -85,9 +85,9 @@ def alias_rows():
 def aliases():
     """{old name: (the chant it is, semitones)}: chants that were copies of others (chants/aliases.csv)."""
     out = {}
-    for r in alias_rows():
+    for row in alias_rows():
         try:
-            out[r['Alias'].strip()] = (r['Chant'].strip(), int(r.get('Shift') or 0))
+            out[row['Alias'].strip()] = (row['Chant'].strip(), int(row.get('Shift') or 0))
         except ValueError:
             pass
     return out
@@ -101,9 +101,9 @@ def split_chant(name):
     'Turle-5' -> ('Turle-2', -2)."""
     name = (name or '').strip()
     shift = 0
-    m = SHIFT.match(name)
-    if m:
-        name, shift = m.group(1).strip(), int(m.group(3)) * (1 if m.group(2).lower() == 'up' else -1)
+    match = SHIFT.match(name)
+    if match:
+        name, shift = match.group(1).strip(), int(match.group(3)) * (1 if match.group(2).lower() == 'up' else -1)
     base, extra = aliases().get(name, (name, 0))
     return base, shift + extra
 
@@ -121,48 +121,48 @@ def canonical(name):
 def _read(path):
     if not os.path.exists(path):
         return []
-    with open(path, encoding='utf-8', newline='') as fh:
-        return list(csv.DictReader(fh))
+    with open(path, encoding='utf-8', newline='') as file:
+        return list(csv.DictReader(file))
 
 
 def catalog():
     """Every chant: the facts from each catalog.csv, plus your rating, mood, and notes."""
     rows, seen = [], {}
-    for d in CHANT_DIRS:
-        for r in _read(os.path.join(d, 'catalog.csv')):
-            r = {k: r.get(k, '') for k in CATALOG_COLUMNS}
-            r['private'] = d != CHANT_DIRS[0]
-            if r['Chant'] in seen:
-                rows[seen[r['Chant']]] = r
+    for folder in CHANT_DIRS:
+        for row in _read(os.path.join(folder, 'catalog.csv')):
+            row = {column: row.get(column, '') for column in CATALOG_COLUMNS}
+            row['private'] = folder != CHANT_DIRS[0]
+            if row['Chant'] in seen:
+                rows[seen[row['Chant']]] = row
             else:
-                seen[r['Chant']] = len(rows)
-                rows.append(r)
-    notes = {r['Chant']: r for r in _read(NOTES)}
+                seen[row['Chant']] = len(rows)
+                rows.append(row)
+    notes = {row['Chant']: row for row in _read(NOTES)}
     for old, (chant, _) in aliases().items():          # notes kept under a chant's old name join its own
         if old in notes:
-            n, o = notes.setdefault(chant, {'Chant': chant}), notes.pop(old)
-            for k in ('Rating', 'Notes'):
-                if not (n.get(k) or '').strip():
-                    n[k] = o.get(k, '')
-                elif k == 'Notes' and (o.get(k) or '').strip() and o[k].strip() not in n[k]:
-                    n[k] = f"{n[k].strip()} ({old}: {o[k].strip()})"
-            for k in ('Mood', 'Pin'):
-                tags = [t.strip() for t in re.split(r'[;,]', n.get(k) or '') if t.strip()]
-                tags += [t.strip() for t in re.split(r'[;,]', o.get(k) or '') if t.strip() and t.strip() not in tags]
-                n[k] = '; '.join(tags)
-    for r in rows:
-        n = notes.get(r['Chant'], {})
-        for k in NOTE_COLUMNS[1:]:
-            r[k] = n.get(k, '')
+            n, old_notes = notes.setdefault(chant, {'Chant': chant}), notes.pop(old)
+            for column in ('Rating', 'Notes'):
+                if not (n.get(column) or '').strip():
+                    n[column] = old_notes.get(column, '')
+                elif column == 'Notes' and (old_notes.get(column) or '').strip() and old_notes[column].strip() not in n[column]:
+                    n[column] = f"{n[column].strip()} ({old}: {old_notes[column].strip()})"
+            for column in ('Mood', 'Pin'):
+                tags = [tag.strip() for tag in re.split(r'[;,]', n.get(column) or '') if tag.strip()]
+                tags += [tag.strip() for tag in re.split(r'[;,]', old_notes.get(column) or '') if tag.strip() and tag.strip() not in tags]
+                n[column] = '; '.join(tags)
+    for row in rows:
+        n = notes.get(row['Chant'], {})
+        for column in NOTE_COLUMNS[1:]:
+            row[column] = n.get(column, '')
     return rows
 
 
 def write_notes(rows):
     """rows: dicts with Chant, Rating, Mood, Notes, Pin."""
     os.makedirs(os.path.dirname(NOTES), exist_ok=True)
-    with open(NOTES, 'w', encoding='utf-8', newline='') as fh:
-        w = csv.DictWriter(fh, NOTE_COLUMNS, extrasaction='ignore')
-        w.writeheader()
-        for r in rows:
-            if any((r.get(k) or '').strip() for k in NOTE_COLUMNS[1:]):
-                w.writerow(r)
+    with open(NOTES, 'w', encoding='utf-8', newline='') as file:
+        writer = csv.DictWriter(file, NOTE_COLUMNS, extrasaction='ignore')
+        writer.writeheader()
+        for row in rows:
+            if any((row.get(column) or '').strip() for column in NOTE_COLUMNS[1:]):
+                writer.writerow(row)

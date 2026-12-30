@@ -36,17 +36,17 @@ def template(credit=''):
 
 def parts(text):
     """What the editor shows: {key: {tonic, mode}, time, credit, voices: [{var, label, start, body}]}."""
-    k, t, c = KEY_RE.search(text), TIME_RE.search(text), CREDIT_RE.search(text)
+    key, time, credit = KEY_RE.search(text), TIME_RE.search(text), CREDIT_RE.search(text)
     voices = []
-    for m in VOICE_RE.finditer(text):
-        end = _body_end(text, m.end() - 1)
-        body = text[m.end():end]
-        lines = [l.rstrip() for l in body.strip('\n').split('\n')]
-        indent = min((len(l) - len(l.lstrip()) for l in lines if l.strip()), default=0)
-        voices.append({'var': m.group('var'), 'label': LABELS.get(m.group('var'), m.group('var')),
-                       'start': m.group('start'), 'body': '\n'.join(l[indent:] for l in lines)})
-    return {'key': {'tonic': k.group('tonic'), 'mode': k.group('mode')} if k else None,
-            'time': t.group('time') if t else '', 'credit': c.group('credit') if c else '', 'voices': voices}
+    for match in VOICE_RE.finditer(text):
+        end = _body_end(text, match.end() - 1)
+        body = text[match.end():end]
+        lines = [line.rstrip() for line in body.strip('\n').split('\n')]
+        indent = min((len(line) - len(line.lstrip()) for line in lines if line.strip()), default=0)
+        voices.append({'var': match.group('var'), 'label': LABELS.get(match.group('var'), match.group('var')),
+                       'start': match.group('start'), 'body': '\n'.join(line[indent:] for line in lines)})
+    return {'key': {'tonic': key.group('tonic'), 'mode': key.group('mode')} if key else None,
+            'time': time.group('time') if time else '', 'credit': credit.group('credit') if credit else '', 'voices': voices}
 
 
 def apply(text, new):
@@ -56,28 +56,28 @@ def apply(text, new):
         if not re.fullmatch(r'[a-g](?:is|es|s)?', tonic) or mode not in ('major', 'minor', 'dorian', 'mixolydian',
                                                                           'phrygian', 'lydian', 'aeolian', 'ionian'):
             raise ValueError('a key like aes major, fis minor')
-        text = KEY_RE.sub(lambda m: f'\\key {tonic} \\{mode}', text, count=1)
+        text = KEY_RE.sub(lambda match: f'\\key {tonic} \\{mode}', text, count=1)
     if new.get('time') and TIME_RE.search(text):
         if not re.fullmatch(r'\d+/\d+', new['time']):
             raise ValueError('a time signature like 2/4')
-        text = TIME_RE.sub(lambda m: f"\\time {new['time']}", text, count=1)
+        text = TIME_RE.sub(lambda match: f"\\time {new['time']}", text, count=1)
     if 'credit' in new and CREDIT_RE.search(text):
         credit = ' '.join(str(new['credit']).split()).replace('"', "'").replace('\\', '')
-        text = CREDIT_RE.sub(lambda m: m.group(1) + f'"{credit}"', text, count=1)
-    for v in new.get('voices', []):
-        m = next((m for m in VOICE_RE.finditer(text) if m.group('var') == v['var']), None)
-        if not m:
+        text = CREDIT_RE.sub(lambda match: match.group(1) + f'"{credit}"', text, count=1)
+    for voice in new.get('voices', []):
+        match = next((match for match in VOICE_RE.finditer(text) if match.group('var') == voice['var']), None)
+        if not match:
             continue
-        if not re.fullmatch(r"[a-g](?:is|es|s)?[',]*", v.get('start', m.group('start'))):
-            raise ValueError(f"{v['var']}: the starting note is a pitch, like g' or c")
-        if v['body'].count('{') != v['body'].count('}'):
-            raise ValueError(f"{LABELS.get(v['var'], v['var'])}: a {{ without its }} (or the other way round)")
-        end = _body_end(text, m.end() - 1)
-        if not v['body'].strip():                     # a voice left empty: silent, its bars kept (spacers)
-            v = dict(v, body=spacers(text[m.end():end - 1]))
-        body = '\n'.join('  ' + l if l.strip() else '' for l in v['body'].strip('\n').split('\n'))
-        head = f"{v['var']} = \\relative {v.get('start', m.group('start'))} {{"
-        text = text[:m.start()] + head + '\n' + body + '\n' + text[end:]
+        if not re.fullmatch(r"[a-g](?:is|es|s)?[',]*", voice.get('start', match.group('start'))):
+            raise ValueError(f"{voice['var']}: the starting note is a pitch, like g' or c")
+        if voice['body'].count('{') != voice['body'].count('}'):
+            raise ValueError(f"{LABELS.get(voice['var'], voice['var'])}: a {{ without its }} (or the other way round)")
+        end = _body_end(text, match.end() - 1)
+        if not voice['body'].strip():                     # a voice left empty: silent, its bars kept (spacers)
+            voice = dict(voice, body=spacers(text[match.end():end - 1]))
+        body = '\n'.join('  ' + line if line.strip() else '' for line in voice['body'].strip('\n').split('\n'))
+        head = f"{voice['var']} = \\relative {voice.get('start', match.group('start'))} {{"
+        text = text[:match.start()] + head + '\n' + body + '\n' + text[end:]
     return text
 
 
@@ -92,12 +92,12 @@ def spacers(body):
 def service_text(text, music):
     """A chant file as one service has it: music is {var: (start, body)} for the voices changed for that service,
     or {var: None} for a voice that doesn't sing there."""
-    p = parts(text)
-    for v in p['voices']:
-        if v['var'] in music:
-            got = music[v['var']]
-            v['start'], v['body'] = (v['start'], '') if got is None else got
-    return apply(text, p)
+    chant_parts = parts(text)
+    for voice in chant_parts['voices']:
+        if voice['var'] in music:
+            got = music[voice['var']]
+            voice['start'], voice['body'] = (voice['start'], '') if got is None else got
+    return apply(text, chant_parts)
 
 
 def check(text):
@@ -106,36 +106,36 @@ def check(text):
     from chantparse import load_chant
     problems = []
     try:
-        c = load_chant(text, is_text=True)
+        chant = load_chant(text, is_text=True)
         facts = chantinfo.info(None, text)
-    except Exception as e:
-        return [f'cannot read the notes: {e}'], None
-    secs = {v: s for v, (_, s) in c['voices'].items() if v in LABELS and not v.startswith('descant')}   # not a pedal
+    except Exception as error:
+        return [f'cannot read the notes: {error}'], None
+    secs = {voice: shape for voice, (_, shape) in chant['voices'].items() if voice in LABELS and not voice.startswith('descant')}   # not a pedal
     if not secs:
         problems.append('no voices (S_notes = \\relative … { … })')
-    shapes = {v: s for v, s in secs.items()}
+    shapes = {voice: shape for voice, shape in secs.items()}
     first = next(iter(shapes.values()), [])
-    for v, s in shapes.items():
-        if s != first:
-            problems.append(f"{LABELS.get(v, v)} has {len(s)} phrases of {', '.join(map(str, s))} bars; "
+    for voice, shape in shapes.items():
+        if shape != first:
+            problems.append(f"{LABELS.get(voice, voice)} has {len(shape)} phrases of {', '.join(map(str, shape))} bars; "
                             f"{LABELS.get(next(iter(shapes)), '')} has {len(first)} of {', '.join(map(str, first))}")
     if first and len(first) not in (2, 4, 8):
         problems.append(f'{len(first)} phrases: a single chant has 2 (|| between them), a double 4, a quadruple 8')
-    tm = re.search(r'\\time\s+(\d+)/(\d+)', text)
-    if tm and int(tm.group(2)):                   # each bar as long as the time signature says
+    time = re.search(r'\\time\s+(\d+)/(\d+)', text)
+    if time and int(time.group(2)):                   # each bar as long as the time signature says
         from fractions import Fraction
-        whole = Fraction(int(tm.group(1)), int(tm.group(2)))
-        for v, (notes, _) in c['voices'].items():
+        whole = Fraction(int(time.group(1)), int(time.group(2)))
+        for voice, (notes, _) in chant['voices'].items():
             bars = {}
             for n in notes:
-                h = n[0] if isinstance(n, list) else n
-                bars[h.bar] = bars.get(h.bar, 0) + Fraction(h.dur)
-            off = [(b, x) for b, x in sorted(bars.items()) if x != whole]
+                head = n[0] if isinstance(n, list) else n
+                bars[head.bar] = bars.get(head.bar, 0) + Fraction(head.dur)
+            off = [(bar, x) for bar, x in sorted(bars.items()) if x != whole]
             if off:
-                b, x = off[0]
+                bar, x = off[0]
                 more = f' (and {len(off) - 1} more)' if len(off) > 1 else ''
-                problems.append(f"{LABELS.get(v, v)}: bar {b + 1} is {'too long' if x > whole else 'too short'} "
-                                f"for {tm.group(1)}/{tm.group(2)}{more}")
+                problems.append(f"{LABELS.get(voice, voice)}: bar {bar + 1} is {'too long' if x > whole else 'too short'} "
+                                f"for {time.group(1)}/{time.group(2)}{more}")
     return problems, facts
 
 
@@ -148,60 +148,60 @@ def render(text, shift=0):
     if os.path.exists(out):
         return name, None
     try:
-        c = build.read_chant('preview', text)
-        c['name'] = 'preview'
+        chant = build.read_chant('preview', text)
+        chant['name'] = 'preview'
         if shift:
-            build.transpose(c, shift)
-    except (SystemExit, ValueError) as e:
-        return None, str(e)
-    ok = browser.draw(build.lilypond_exe(), 'preview', out, c)
-    olds = sorted((os.path.join(PREVIEWS, f) for f in os.listdir(PREVIEWS)), key=os.path.getmtime)
-    for f in olds[:-60]:                          # keep the last few dozen
-        os.remove(f)
+            build.transpose(chant, shift)
+    except (SystemExit, ValueError) as error:
+        return None, str(error)
+    ok = browser.draw(build.lilypond_exe(), 'preview', out, chant)
+    olds = sorted((os.path.join(PREVIEWS, old) for old in os.listdir(PREVIEWS)), key=os.path.getmtime)
+    for old in olds[:-60]:                          # keep the last few dozen
+        os.remove(old)
     return (name, None) if ok else (None, 'LilyPond could not draw it: look for a typing slip in the notes')
 
 
 def catalog_path(name, private=None):
     """The catalog.csv beside the chant's file (for a new one: the parish's if private, else the public one)."""
-    f = paths.chant_file(name)
-    if f:
-        return os.path.join(os.path.dirname(f), 'catalog.csv')
-    d = paths.CHANT_DIRS[-1] if private and len(paths.CHANT_DIRS) > 1 else paths.CHANT_DIRS[0]
-    return os.path.join(d, 'catalog.csv')
+    existing = paths.chant_file(name)
+    if existing:
+        return os.path.join(os.path.dirname(existing), 'catalog.csv')
+    folder = paths.CHANT_DIRS[-1] if private and len(paths.CHANT_DIRS) > 1 else paths.CHANT_DIRS[0]
+    return os.path.join(folder, 'catalog.csv')
 
 
 def save_details(name, fields, private=None):
     """Write a chant's row in its catalog (made if new). -> the catalog's path."""
-    p = catalog_path(name, private)
+    path = catalog_path(name, private)
     rows = []
-    if os.path.exists(p):
-        with open(p, encoding='utf-8', newline='') as fh:
-            rows = list(csv.DictReader(fh))
-    row = next((r for r in rows if r['Chant'] == name), None)
+    if os.path.exists(path):
+        with open(path, encoding='utf-8', newline='') as file:
+            rows = list(csv.DictReader(file))
+    row = next((candidate for candidate in rows if candidate['Chant'] == name), None)
     if row is None:
-        row = {k: '' for k in paths.CATALOG_COLUMNS}
+        row = {column: '' for column in paths.CATALOG_COLUMNS}
         row['Chant'] = name
         rows.append(row)
-    for k in paths.CATALOG_COLUMNS[1:]:
-        if k in fields:
-            row[k] = ' '.join(str(fields[k] or '').split())
-    rows.sort(key=lambda r: [(int(t) if t.isdigit() else t.lower()) for t in re.split(r'(\d+)', r['Chant'])])
-    with open(p, 'w', encoding='utf-8', newline='') as fh:
-        w = csv.DictWriter(fh, paths.CATALOG_COLUMNS, extrasaction='ignore')
-        w.writeheader()
-        w.writerows(rows)
-    return p
+    for column in paths.CATALOG_COLUMNS[1:]:
+        if column in fields:
+            row[column] = ' '.join(str(fields[column] or '').split())
+    rows.sort(key=lambda row: [(int(part) if part.isdigit() else part.lower()) for part in re.split(r'(\d+)', row['Chant'])])
+    with open(path, 'w', encoding='utf-8', newline='') as file:
+        writer = csv.DictWriter(file, paths.CATALOG_COLUMNS, extrasaction='ignore')
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
 
 
 def save_music(name, text, private=None):
     """Write a chant's file (a new one goes beside its catalog). -> its path."""
     problems, _ = check(text)
-    p = paths.chant_file(name) or os.path.join(os.path.dirname(catalog_path(name, private)), name + '.ly')
-    tmp = p + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as fh:
-        fh.write(text)
-    shutil.move(tmp, p)
-    return p, problems
+    path = paths.chant_file(name) or os.path.join(os.path.dirname(catalog_path(name, private)), name + '.ly')
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as file:
+        file.write(text)
+    shutil.move(tmp, path)
+    return path, problems
 
 
 TEMPLATE = r'''\version "2.24.1"

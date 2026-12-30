@@ -3,11 +3,11 @@
 // so switching away and back returns to the same place.
 const tabScroll = {};
 const currentTab = () => document.querySelector("nav button.on")?.dataset.tab;
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  const from = currentTab(), to = b.dataset.tab;
+document.querySelectorAll("nav button").forEach(button => button.onclick = () => {
+  const from = currentTab(), to = button.dataset.tab;
   if (from) tabScroll[from] = { y: window.scrollY, aside: $("#tab-" + from + " aside")?.scrollTop || 0 };
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
-  ["upcoming", "builder", "chants", "texts", "library", "history"].forEach(t => $("#tab-" + t).hidden = t !== to);
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === button));
+  ["upcoming", "builder", "chants", "texts", "library", "history"].forEach(tab => $("#tab-" + tab).hidden = tab !== to);
   stopPlay();
   if (to === "texts") renderTextsShell();
   if (to === "upcoming") renderUpcoming();
