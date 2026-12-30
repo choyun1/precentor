@@ -118,20 +118,23 @@ function showUses(id) {
 function showChant(id) { $("#dlgbody").innerHTML = chantCard(C[id], {editing: openEdits.has(id)}); dlg.showModal(); }
 
 // ---------- keys ----------
-const PC = {C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, Fb: 4, F: 5, "E#": 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11, Cb: 11};
+// semitones above C of a letter and its accidental (# or ♯ a sharp, b or ♭ a flat): Cb is -1, B# 12
+const LETTER_SEMITONES = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
+const semitonesOf = (letter, accidental) => LETTER_SEMITONES[letter] + (/[#♯]/.test(accidental) ? 1 : /[b♭]/.test(accidental) ? -1 : 0);
+// a key's tonic as the catalog writes it ("Bb", "F#") -> its pitch class, 0-11; null for anything else
+const pitchClass = name => { const m = String(name || "").trim().match(/^([A-G])([#b♯♭]?)$/); return m ? (semitonesOf(m[1], m[2]) + 12) % 12 : null; };
 const pretty = k => k.replace("#", "♯").replace(/([A-G])b/, "$1♭");
 function tonic(c) { return (c.key || "").split("/")[0].trim(); }
 const MODES = {mix: "mixolydian", dor: "dorian", phr: "phrygian", lyd: "lydian", aeo: "aeolian"};
 // transposing: a chant moved up or down so many semitones, and how chants are named on screen
-const PCS = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
 const SPELLD = {major: ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"],
                 minor: ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯", "A", "B♭", "B"]};
 function keyAt(c, shift) {
   if (!shift) return keyName(c);
   const m0 = (c.mode || "").toLowerCase();
   const moveOne = (k, minor) => {               // 'Bb' up 2 -> 'C'
-    const m = k.trim().match(/^([A-G])([#b♯♭]?)$/); if (!m) return null;
-    const pc = (PCS[m[1]] + (/[#♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? -1 : 0) + shift + 120) % 12;
+    const start = pitchClass(k); if (start == null) return null;
+    const pc = (start + shift + 120) % 12;
     return SPELLD[minor ? "minor" : "major"][pc];
   };
   const parts = (c.key || "").split("/");
@@ -179,7 +182,7 @@ function keyName(c) {
   return pretty(tonic(c)) + " " + (MODES[m.slice(0, 3)] || m);
 }
 function keyRank(c, fifths) {
-  const p = PC[tonic(c)] ?? 99;
+  const p = pitchClass(tonic(c)) ?? 99;
   const minor = /^min/i.test(c.mode || ""), modal = !/^(maj|min)/i.test(c.mode || "");
   // circle of fifths: C G D A E B F♯ D♭ A♭ E♭ B♭ F; minor keys sit with their relative major
   const pos = fifths ? (((minor ? (p + 3) % 12 : p) * 7) % 12) : p;
@@ -205,10 +208,9 @@ function active(c) {
   return b ? b + 30 : d ? d - 20 : null;
 }
 const periodName = c => { const a = active(c); return a === 0 ? "Plainsong and traditional" : a == null ? "Dates unknown" : PERIODS.find(([end]) => a < end)[1]; };
-const NOTE_PC = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
 function topNote(c) {                                   // the soprano's highest note, as a MIDI number
   const n = String([].concat(c.range || []).slice(-1)[0] || "").split(/[–-]/).pop().trim().match(/^([A-G])([#♯b♭]?)(-?\d)$/);
-  return n ? 12 * (+n[3] + 1) + NOTE_PC[n[1]] + (/[#♯]/.test(n[2]) ? 1 : /[b♭]/.test(n[2]) ? -1 : 0) : null;
+  return n ? 12 * (+n[3] + 1) + semitonesOf(n[1], n[2]) : null;
 }
 // pins: a heart for a favorite (the stars are the rating), a pushpin for one to try, ⚑ one to check (a doubt about a
 // note); kept with the ratings in
