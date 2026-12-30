@@ -275,14 +275,12 @@ def drop_repeated_lengths(tokens):
 
 
 def to_relative(absolute):
-    """'aes'2 ees'4 …' (absolute) -> ("c''", 'as2 es4 …') for \\relative."""
-    import ly.document, ly.pitch.abs2rel
-    d = ly.document.Document('{ ' + absolute + ' }')
-    ly.pitch.abs2rel.abs2rel(ly.document.Cursor(d))
-    m = re.match(r"^\\relative\s+(\S+)\s*\{(.*)\}\s*$", d.plaintext().strip(), re.S)
-    if not m:
+    """'aes'2 ees'4 …' (absolute) -> ("c''", 'as2 es4 …') for \\relative (tools/relative.py)."""
+    import relative
+    start, body = relative.to_relative(absolute)
+    if start is None:
         raise ValueError('could not turn the notes into relative ones')
-    return m.group(1), m.group(2).strip()
+    return start, body.strip()
 
 
 def voices_named(name):

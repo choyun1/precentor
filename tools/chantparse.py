@@ -1,7 +1,7 @@
 """Parse the chant .ly files (S/A/T/B \\relative variables) into note events."""
 import re
 from fractions import Fraction as F
-import ly.document, ly.pitch.rel2abs
+import relative
 
 STEP = {'c': 0, 'd': 1, 'e': 2, 'f': 3, 'g': 4, 'a': 5, 'b': 6}
 PC = {'c': 0, 'd': 2, 'e': 4, 'f': 5, 'g': 7, 'a': 9, 'b': 11}
@@ -10,9 +10,8 @@ VOICES = ['S_notes', 'A_notes', 'T_notes', 'B_notes']
 
 
 def to_abs(text):
-    d = ly.document.Document(text)
-    ly.pitch.rel2abs.rel2abs(ly.document.Cursor(d))
-    return d.plaintext()
+    """The chant file with its \\relative voices written in absolute pitches (tools/relative.py)."""
+    return relative.to_absolute(text)
 
 
 def var_bodies(text):

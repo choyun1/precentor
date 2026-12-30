@@ -32,7 +32,7 @@
 #(define bar-gap-after 0.22)                   % space between stroke and the syllable it marks
 #(define bar-position 'centered)               % 'centered = middle of the space between words, 'tight = against the next word
 #(define word-gap 0.6)                         % LilyPond's normal space between words (for centring)
-#(define bar-space 1.12)                       % total space between two words when a centred bar sits between them
+#(define bar-space 1.12)                       % total space between two words when a centered bar sits between them
 #(define bar-gap-inword 0.21)                  % space either side of a bar inside a split word (re'vives)
 #(define dash-gap 0.45)                        % extra space after the dash that fills an empty bar
 
@@ -60,10 +60,10 @@
 \paper { property-defaults.fonts.serif = #psalm-font }
 
 #(define-markup-command (acpbar layout props) ()
-   "Bar between words: drawn back into the preceding word space when centred."
-   (let* ((centred (eq? bar-position 'centered))
-          (x (if centred (- (/ bar-space 2) word-gap) 0))
-          (right (if centred (- bar-space word-gap) bar-gap-after)))
+   "Bar between words: drawn back into the preceding word space when centered."
+   (let* ((centered (eq? bar-position 'centered))
+          (x (if centered (- (/ bar-space 2) word-gap) 0))
+          (right (if centered (- bar-space word-gap) bar-gap-after)))
      (ly:make-stencil
        `(draw-line ,bar-thickness ,x ,bar-bottom ,x ,(+ bar-bottom bar-height))
        (cons 0 right)

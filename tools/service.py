@@ -481,7 +481,7 @@ def schedule_rows():
 
 def placeholder(item):
     """Not a piece: '???', 'TBD', or a word a parish writes in a piece's place (parish.txt "not music:", say
-    SNOW DAY for a service that was cancelled)."""
+    SNOW DAY for a service that was canceled)."""
     import lectionary
     t = re.sub(r'[\s?.\-–—]', '', str(item or '')).lower()
     words = {re.sub(r'[\s?.\-–—]', '', w).lower() for w in lectionary.PARISH.get('not music', '').split(',')}

@@ -43,4 +43,8 @@ people and says how it's used.
   them in the OS keyring or `~/.precentor/`.
 - Saving in the planner makes real git commits in `parish/` (`tools/history.py`). When testing against a real
   parish folder, undo those commits afterward.
+- Commits are authored as Adrian Cho, with a `Co-Authored-By` trailer for the AI assistant. A cloud container
+  defaults to another name, so set `git config user.name "Adrian Cho"` and Cho's email before the first commit.
+- Work on a branch and open a pull request; Cho reviews and merges each one. A change to existing output (a PDF,
+  the page, a suggestion) is tested, noted in `CHANGELOG.md` with its size, and said in the pull request.
 - Use American spelling everywhere (favorite, color, catalog; St. Peter's), as the Episcopal Church does.
