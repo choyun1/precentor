@@ -6,6 +6,9 @@ history.
 
 ## Unreleased
 
+- The demo's welcome note is reworded into plain sentences (one sentence of the page's text; nothing else on the
+  page changes). The README is reworded the same way, with no change to what it says, and its section on the tabs
+  is now headed "The tabs of Precentor".
 - The launcher shows the build's progress while you wait at startup ("drawing the music of 324 chants…",
   "20 of 324" and so on), and says when there is no parish folder. A fresh copy with no `parish/` draws every
   chant first, which took about 3 minutes on a test machine, and before it printed nothing in that time, so it
