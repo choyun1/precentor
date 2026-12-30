@@ -110,7 +110,7 @@ try {
     if (!await page.locator("#me-pic img").count()) throw new Error("no picture");
     await page.evaluate(() => dlg.close());
   });
-  await step("Chants: a score it can't use says why; warnings show; a cancelled choice clears", async () => {
+  await step("Chants: a score it can't use says why; warnings show; a canceled choice clears", async () => {
     await page.evaluate(() => newChant());
     await page.setInputFiles("#nc-file", {name: "notes.musicxml", mimeType: "application/xml", buffer: Buffer.from("<html>not a score</html>")});
     await wait(1200);
@@ -123,7 +123,7 @@ try {
     await wait(1200);
     if (!/leaving out Organ/.test(await page.textContent("#nc-imp"))) throw new Error("no warning: " + await page.textContent("#nc-imp"));
     await page.setInputFiles("#nc-file", []); await wait(300);
-    if (await page.evaluate(() => ME.imported) || (await page.textContent("#nc-imp")).trim()) throw new Error("a cancelled choice wasn't cleared");
+    if (await page.evaluate(() => ME.imported) || (await page.textContent("#nc-imp")).trim()) throw new Error("a canceled choice wasn't cleared");
     await page.evaluate(() => dlg.close());
   });
   await step("Psalms: a psalm and its text", async () => {

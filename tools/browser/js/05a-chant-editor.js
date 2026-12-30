@@ -151,7 +151,7 @@ function newChant() {
 async function importScore(file) {
   const msg = $("#nc-imp");
   ME.imported = null;
-  if (!file) { msg.textContent = ""; return; }                 // the choice cancelled
+  if (!file) { msg.textContent = ""; return; }                 // the choice canceled
   if (file.size > 5e6) { msg.innerHTML = '<span class="warn">that file is too big for a chant</span>'; return; }
   msg.textContent = "Reading…";
   let j;
