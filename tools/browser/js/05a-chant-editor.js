@@ -1,18 +1,18 @@
 // ---------- editing a chant: its details (the catalog row) and its music (the .ly file), with the launcher ----------
 // a chant's picture: the one just drawn in the editor, if it was saved this session, else the browser's
-const chantImg = c => c.previewImg || `notation/${encodeURIComponent(c.id)}.png`;
+const chantImg = chant => chant.previewImg || `notation/${encodeURIComponent(chant.id)}.png`;
 
 // details, in the card (like the moods)
 const detailsOpen = new Set();
-function detailsBox(c) {
-  const f = (k, label, v, w = "100%") => `<label class="hint" style="display:block;margin:4px 0">${label}<br><input type="text" data-f="${k}" value="${esc(v || "")}" style="width:${w}"></label>`;
-  return `<div class="edit" id="details-${esc(c.id)}">
-    ${f("Composer", "Composer (Surname, Given names)", c.composer)}
-    <div style="display:flex;gap:10px;flex-wrap:wrap">${f("Years", "Years", c.years, "120px")}${f("Key", "Key (A, Bb, F#)", c.key, "90px")}${f("Mode", "Mode (Major, Minor, Mix…)", c.mode, "130px")}
-      <label class="hint" style="display:block;margin:4px 0">Single, double, or quadruple<br><select data-f="Single/Double">${["Single", "Double", "Quadruple"].map(k => `<option ${sdName(c) === k.toLowerCase() ? "selected" : ""}>${k}</option>`).join("")}</select></label></div>
-    ${f("Source", "Source (ACP 074, a book…)", c.source)}${f("ACP Psalm", "Psalms the ACP sets it to (35, 78-1)", c.acp)}
-    <p style="margin:6px 0 0"><button class="small primary" onclick="saveDetails('${esc(c.id)}')">Save details</button>
-      <button class="small" onclick="toggleDetails('${esc(c.id)}')">Cancel</button> <span class="hint" id="dmsg-${esc(c.id)}"></span></p>
+function detailsBox(chant) {
+  const input = (key, label, value, width = "100%") => `<label class="hint" style="display:block;margin:4px 0">${label}<br><input type="text" data-f="${key}" value="${esc(value || "")}" style="width:${width}"></label>`;
+  return `<div class="edit" id="details-${esc(chant.id)}">
+    ${input("Composer", "Composer (Surname, Given names)", chant.composer)}
+    <div style="display:flex;gap:10px;flex-wrap:wrap">${input("Years", "Years", chant.years, "120px")}${input("Key", "Key (A, Bb, F#)", chant.key, "90px")}${input("Mode", "Mode (Major, Minor, Mix…)", chant.mode, "130px")}
+      <label class="hint" style="display:block;margin:4px 0">Single, double, or quadruple<br><select data-f="Single/Double">${["Single", "Double", "Quadruple"].map(key => `<option ${sdName(chant) === key.toLowerCase() ? "selected" : ""}>${key}</option>`).join("")}</select></label></div>
+    ${input("Source", "Source (ACP 074, a book…)", chant.source)}${input("ACP Psalm", "Psalms the ACP sets it to (35, 78-1)", chant.acp)}
+    <p style="margin:6px 0 0"><button class="small primary" onclick="saveDetails('${esc(chant.id)}')">Save details</button>
+      <button class="small" onclick="toggleDetails('${esc(chant.id)}')">Cancel</button> <span class="hint" id="dmsg-${esc(chant.id)}"></span></p>
   </div>`;
 }
 function toggleDetails(id) {
@@ -22,7 +22,7 @@ function toggleDetails(id) {
 function openDetails(id) { if (!detailsOpen.has(id)) toggleDetails(id); }
 async function saveDetails(id) {
   const box = $("#details-" + CSS.escape(id)), fields = {};
-  box.querySelectorAll("[data-f]").forEach(el => fields[el.dataset.f] = el.value.trim());
+  box.querySelectorAll("[data-f]").forEach(element => fields[element.dataset.f] = element.value.trim());
   $("#dmsg-" + CSS.escape(id)).textContent = "Saving…";
   const j = await post("/api/chant/details", {name: id, fields});
   if (!j.ok) { $("#dmsg-" + CSS.escape(id)).textContent = j.error || "Could not save"; return; }
@@ -34,33 +34,33 @@ async function saveDetails(id) {
 // the music: each voice in LilyPond's note language, with a picture that redraws as you type
 const MUSIC_EDITOR = {name: "", parts: null, img: "", problems: [], error: "", voices: null, busy: false, isNew: false, details: null, timer: 0, after: null};
 const TONICS = ["c", "cis", "des", "d", "dis", "ees", "e", "f", "fis", "ges", "g", "gis", "aes", "a", "ais", "bes", "b"];
-const tonicName = t => t[0].toUpperCase() + t.slice(1).replace("is", "♯").replace(/e?s$/, "♭");     // aes -> A♭
-const catalogKey = t => t[0].toUpperCase() + t.slice(1).replace("is", "#").replace(/e?s$/, "b");    // aes -> Ab
+const tonicName = tonic => tonic[0].toUpperCase() + tonic.slice(1).replace("is", "♯").replace(/e?s$/, "♭");     // aes -> A♭
+const catalogKey = tonic => tonic[0].toUpperCase() + tonic.slice(1).replace("is", "#").replace(/e?s$/, "b");    // aes -> Ab
 async function editMusic(name, after, opts = {}) {
   const j = await post("/api/chant/open", {name});
   if (!j.ok) { window.alert(j.error || "Could not open it"); return; }
   // for one service (from the planner): the chant's own music with this service's changes; saved in the Sunday file
   const mine = opts.service ? (B.music || {})[name] || {} : null, own = JSON.parse(JSON.stringify(j.parts));
-  if (mine) j.parts.voices.forEach(v => { if (v.var in mine) Object.assign(v, mine[v.var] ? {start: mine[v.var].start, body: mine[v.var].body} : {body: ""}); });
+  if (mine) j.parts.voices.forEach(voice => { if (voice.var in mine) Object.assign(voice, mine[voice.var] ? {start: mine[voice.var].start, body: mine[voice.var].body} : {body: ""}); });
   Object.assign(MUSIC_EDITOR, {name, parts: j.parts, own: opts.service ? own : null, service: !!opts.service,
                      img: "", problems: [], error: "", voices: null, phrases: null, isNew: !j.exists, after: after || null, details: null});
   drawMusicEditor(); dlg.classList.add("wide"); if (!dlg.open) dlg.showModal();
   previewMusic();
 }
 function drawMusicEditor() {
-  const p = MUSIC_EDITOR.parts, k = p.key || {tonic: "c", mode: "major"};
-  const modes = [...new Set(["major", "minor", k.mode])];
+  const musicParts = MUSIC_EDITOR.parts, key = musicParts.key || {tonic: "c", mode: "major"};
+  const modes = [...new Set(["major", "minor", key.mode])];
   $("#dlgbody").innerHTML = `<h3 style="margin:4px 0">${MUSIC_EDITOR.service ? "Music for this service: " : MUSIC_EDITOR.isNew ? "New chant: " : "Music: "}${esc(CHANTS[MUSIC_EDITOR.name] ? CN(MUSIC_EDITOR.name) : MUSIC_EDITOR.name)} <span class="hint">${esc(MUSIC_EDITOR.name)}${MUSIC_EDITOR.service ? "" : ".ly"}</span></h3>
     ${MUSIC_EDITOR.service ? `<p class="hint" style="margin:0 0 6px">Changes here are for this service only, kept in its Sunday file (like pointing changed for a service); the chant itself stays as it is. Leave a voice empty and it doesn't sing; edit a chord (<code>&lt;a f&gt;2</code>) to one note to drop a part. The key and the time stay the chant's; to move the key, transpose it in the planner.</p>` : ""}
     <div class="me-grid"><div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;${MUSIC_EDITOR.service ? "display:none" : ""}">
-        <label class="hint">Key<br><select id="me-tonic">${TONICS.map(t => `<option value="${t}" ${t === k.tonic ? "selected" : ""}>${esc(tonicName(t))}</option>`).join("")}</select>
-          <select id="me-mode">${modes.map(m => `<option ${m === k.mode ? "selected" : ""}>${m}</option>`).join("")}</select></label>
-        <label class="hint">Time<br><input type="text" id="me-time" value="${esc(p.time)}" style="width:60px"></label>
-        <label class="hint" style="flex:1;min-width:200px">Credit line<br><input type="text" id="me-credit" value="${esc(p.credit)}" style="width:100%"></label>
+        <label class="hint">Key<br><select id="me-tonic">${TONICS.map(tonic => `<option value="${tonic}" ${tonic === key.tonic ? "selected" : ""}>${esc(tonicName(tonic))}</option>`).join("")}</select>
+          <select id="me-mode">${modes.map(mode => `<option ${mode === key.mode ? "selected" : ""}>${mode}</option>`).join("")}</select></label>
+        <label class="hint">Time<br><input type="text" id="me-time" value="${esc(musicParts.time)}" style="width:60px"></label>
+        <label class="hint" style="flex:1;min-width:200px">Credit line<br><input type="text" id="me-credit" value="${esc(musicParts.credit)}" style="width:100%"></label>
       </div>
-      ${p.voices.map((v, i) => `<label class="hint" style="display:block;margin-top:8px">${esc(v.label)} <span title="the pitch the first note is counted from (LilyPond's \\relative)">from <input type="text" class="me-start" data-i="${i}" value="${esc(v.start)}" style="width:44px"></span>
-        <textarea class="me-voice" data-i="${i}" spellcheck="false" rows="${Math.max(3, v.body.split("\n").length)}" style="width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace">${esc(v.body)}</textarea></label>`).join("")}
+      ${musicParts.voices.map((voice, i) => `<label class="hint" style="display:block;margin-top:8px">${esc(voice.label)} <span title="the pitch the first note is counted from (LilyPond's \\relative)">from <input type="text" class="me-start" data-i="${i}" value="${esc(voice.start)}" style="width:44px"></span>
+        <textarea class="me-voice" data-i="${i}" spellcheck="false" rows="${Math.max(3, voice.body.split("\n").length)}" style="width:100%;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace">${esc(voice.body)}</textarea></label>`).join("")}
       <p class="hint" style="margin:6px 0">Notes as LilyPond writes them: <code>aes2</code> a half-note A♭, <code>c4.</code> a dotted quarter, <code>'</code> up an octave, <code>,</code> down; <code>|</code> a bar, <code>\\bar "||"</code> the end of a phrase.</p>
     </div><div>
       <div id="me-pic" class="notation">${musicPicture()}</div>
@@ -71,7 +71,7 @@ function drawMusicEditor() {
          ${(B.music || {})[MUSIC_EDITOR.name] ? `<button class="small" onclick="delete B.music[MUSIC_EDITOR.name]; const a = MUSIC_EDITOR.after; dlg.close(); if (a) a()">Put the chant's own music back</button>` : ""}`
       : `<button class="small primary" id="me-save" onclick="saveMusic()">${MUSIC_EDITOR.isNew ? "Add the chant" : "Save the music"}</button>`}
       <button class="small" onclick="dlg.close()">Cancel</button></p>`;
-  $("#dlgbody").querySelectorAll("select, input, textarea").forEach(el => el.addEventListener("input", () => { clearTimeout(MUSIC_EDITOR.timer); MUSIC_EDITOR.timer = setTimeout(previewMusic, 700); }));
+  $("#dlgbody").querySelectorAll("select, input, textarea").forEach(element => element.addEventListener("input", () => { clearTimeout(MUSIC_EDITOR.timer); MUSIC_EDITOR.timer = setTimeout(previewMusic, 700); }));
 }
 function musicPicture() {
   return `${MUSIC_EDITOR.img ? `<img src="${esc(MUSIC_EDITOR.img)}" alt="the chant as edited" style="max-height:220px">` : '<p class="hint">Drawing…</p>'}
@@ -79,19 +79,19 @@ function musicPicture() {
     ${MUSIC_EDITOR.problems.map(x => `<p class="warn" style="margin:2px 0">⚠ ${esc(x)}</p>`).join("")}${MUSIC_EDITOR.img && !MUSIC_EDITOR.error && !MUSIC_EDITOR.problems.length ? '<p class="hint"><span class="ok">✓</span> the voices agree, phrase by phrase</p>' : ""}`;
 }
 function editedParts() {
-  const p = JSON.parse(JSON.stringify(MUSIC_EDITOR.parts));
-  if ($("#me-tonic")) p.key = {tonic: $("#me-tonic").value, mode: $("#me-mode").value};
-  if ($("#me-time")) p.time = $("#me-time").value.trim();
-  if ($("#me-credit")) p.credit = $("#me-credit").value;
-  document.querySelectorAll(".me-voice").forEach(t => p.voices[+t.dataset.i].body = t.value);
-  document.querySelectorAll(".me-start").forEach(t => p.voices[+t.dataset.i].start = t.value.trim());
-  return p;
+  const edited = JSON.parse(JSON.stringify(MUSIC_EDITOR.parts));
+  if ($("#me-tonic")) edited.key = {tonic: $("#me-tonic").value, mode: $("#me-mode").value};
+  if ($("#me-time")) edited.time = $("#me-time").value.trim();
+  if ($("#me-credit")) edited.credit = $("#me-credit").value;
+  document.querySelectorAll(".me-voice").forEach(area => edited.voices[+area.dataset.i].body = area.value);
+  document.querySelectorAll(".me-start").forEach(area => edited.voices[+area.dataset.i].start = area.value.trim());
+  return edited;
 }
 async function previewMusic() {
   const parts = editedParts(), state = $("#me-state");
   if (state) state.textContent = "Drawing…";
   let j;
-  try { j = await post("/api/chant/preview", {name: MUSIC_EDITOR.name, parts, credit: parts.credit}); } catch (e) { j = {ok: false, error: "the launcher didn't answer"}; }
+  try { j = await post("/api/chant/preview", {name: MUSIC_EDITOR.name, parts, credit: parts.credit}); } catch (error) { j = {ok: false, error: "the launcher didn't answer"}; }
   MUSIC_EDITOR.parts = parts;
   Object.assign(MUSIC_EDITOR, {img: j.img || MUSIC_EDITOR.img, error: j.ok ? "" : (j.error || "could not draw it"), problems: j.problems || [], voices: j.voices || MUSIC_EDITOR.voices,
                      double: j.double, quad: j.quad, phrases: j.phrases});
@@ -101,10 +101,10 @@ async function previewMusic() {
 // for one service: keep in B.music only the voices that differ from the chant's own (empty: that voice is silent)
 function useForService() {
   const parts = editedParts(), own = MUSIC_EDITOR.own, mine = {};
-  parts.voices.forEach(v => {
-    const o = own.voices.find(x => x.var === v.var);
-    if (!v.body.trim()) mine[v.var] = null;
-    else if (!o || o.body.replace(/\s+/g, " ").trim() !== v.body.replace(/\s+/g, " ").trim() || o.start !== v.start) mine[v.var] = {start: v.start, body: v.body.trim()};
+  parts.voices.forEach(voice => {
+    const ownVoice = own.voices.find(x => x.var === voice.var);
+    if (!voice.body.trim()) mine[voice.var] = null;
+    else if (!ownVoice || ownVoice.body.replace(/\s+/g, " ").trim() !== voice.body.replace(/\s+/g, " ").trim() || ownVoice.start !== voice.start) mine[voice.var] = {start: voice.start, body: voice.body.trim()};
   });
   if (Object.keys(mine).length) B.music[MUSIC_EDITOR.name] = mine; else delete B.music[MUSIC_EDITOR.name];
   const after = MUSIC_EDITOR.after; dlg.close();
@@ -121,9 +121,9 @@ async function saveMusic() {
   if (!j.ok) { $("#me-state").textContent = j.error || "Could not save"; return; }
   await previewMusic();
   if (!CHANTS[MUSIC_EDITOR.name]) {                               // a new chant: into the list now; the next rebuild fills in the rest
-    const d = MUSIC_EDITOR.details || {}, c = {id: MUSIC_EDITOR.name, composer: d.Composer || "", years: d.Years || "", key: d.Key || "", mode: d.Mode || "",
-      double: d["Single/Double"] !== "Single", quad: d["Single/Double"] === "Quadruple", range: null, rating: null, mood: [], notes: "", pins: [], source: d.Source || "", acp: "", img: true, voices: MUSIC_EDITOR.voices, private: !!d.private, label: MUSIC_EDITOR.name};
-    PAGE.chants.push(c); CHANTS[c.id] = c;
+    const details = MUSIC_EDITOR.details || {}, chant = {id: MUSIC_EDITOR.name, composer: details.Composer || "", years: details.Years || "", key: details.Key || "", mode: details.Mode || "",
+      double: details["Single/Double"] !== "Single", quad: details["Single/Double"] === "Quadruple", range: null, rating: null, mood: [], notes: "", pins: [], source: details.Source || "", acp: "", img: true, voices: MUSIC_EDITOR.voices, private: !!details.private, label: MUSIC_EDITOR.name};
+    PAGE.chants.push(chant); CHANTS[chant.id] = chant;
   }
   Object.assign(CHANTS[MUSIC_EDITOR.name], {previewImg: MUSIC_EDITOR.img, voices: MUSIC_EDITOR.voices, img: true});
   const after = MUSIC_EDITOR.after; dlg.close();
@@ -159,7 +159,7 @@ async function importScore(file) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     j = await post("/api/chant/import", {filename: file.name, file: btoa(bin)});
-  } catch (e) { j = {ok: false, error: "the launcher didn't answer"}; }
+  } catch (error) { j = {ok: false, error: "the launcher didn't answer"}; }
   if ($("#nc-file") && $("#nc-file").files[0] !== file) return;   // another file was chosen meanwhile
   if (!j.ok) { msg.innerHTML = `<span class="warn">${esc(j.error || "could not read it")}</span>`; return; }
   MUSIC_EDITOR.imported = j.parts;
@@ -172,7 +172,7 @@ async function importScore(file) {
   }
   if (years && !$("#nc-years").value) $("#nc-years").value = years[1] + "-" + (years[2] || "");
   msg.innerHTML = `<span class="ok">✓</span> four voices in ${esc(tonicName(j.parts.key.tonic))} ${esc(j.parts.key.mode)}${j.title ? ", “" + esc(j.title) + "”" : ""}`
-    + (j.warnings || []).map(w => `<br><span class="warn">⚠ ${esc(w)}</span>`).join("");
+    + (j.warnings || []).map(warning => `<br><span class="warn">⚠ ${esc(warning)}</span>`).join("");
 }
 function ncName() {
   const sur = ($("#nc-composer").value.split(",")[0] || "").replace(/[^A-Za-z]/g, "");
