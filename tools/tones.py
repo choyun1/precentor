@@ -102,6 +102,12 @@ def flex_note(tenor_letter, clef):
     return chr(ord(tenor_letter) - (2 if (pitch - below) == 1 else 1))
 
 
+def tone_flex(t):
+    """The note a tone's flex drops to: the tone's own `flex` entry if it has one, else flex_note of its tenor."""
+    tenor = formula(t['mediant'])['tenor']['notes'][0][0]
+    return t.get('flex') or flex_note(tenor, t['clef'])
+
+
 # ------------------------------------------------------------- pitch
 STEP_SEMI = [0, 2, 4, 5, 7, 9, 11]
 
@@ -345,8 +351,7 @@ def point_verse(v, t, first=False):
     for h in halves:
         for line in h:
             word_stress(line)
-    tenor = formula(t['mediant'])['tenor']['notes'][0][0]
-    fx = t.get('flex') or flex_note(tenor, t['clef'])
+    fx = tone_flex(t)
     for hi, h in enumerate(halves):
         if not h:
             continue

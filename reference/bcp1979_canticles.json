@@ -1,5 +1,5 @@
 {
- "_source": "The canticles of the 1979 BCP (Daily Office, 1-21): words from the Venite project (github.com/gbj/venite, MIT; the texts themselves are public domain), checked against bcponline.org. The verse division of 6, 7, 20 and 21, printed as prose in the BCP, is editorial.",
+ "_source": "The canticles of the 1979 BCP (Daily Office, 1-21): words from the Venite project (github.com/gbj/venite, MIT; the texts themselves are public domain), compared word for word with bcponline.org on 2026-12-30 (tools/compare_canticles_online.py), which found three slips that were then fixed (Canticle 2 'Name', 8 'Pharaoh', 12 'snow.'). The verse division of 6, 7, 20 and 21, printed as prose in the BCP, is editorial.",
  "1": {
   "title": "A Song of Creation",
   "citation": "Song of the Three Young Men, 35-65",
@@ -104,7 +104,7 @@
    },
    {
     "n": 2,
-    "text": "Blessed art thou for the name of thy Majesty; * praised and exalted above all for ever."
+    "text": "Blessed art thou for the Name of thy Majesty; * praised and exalted above all for ever."
    },
    {
     "n": 3,
@@ -408,7 +408,7 @@
    },
    {
     "n": 5,
-    "text": "The chariots of Pharoah and his army has he hurled into the sea; * the finest of those who bear armor have been drowned in the Red Sea."
+    "text": "The chariots of Pharaoh and his army has he hurled into the sea; * the finest of those who bear armor have been drowned in the Red Sea."
    },
    {
     "n": 6,
@@ -596,7 +596,7 @@
    },
    {
     "n": 7,
-    "text": "Glorify the Lord, O chill and cold, * drops of dew and flakes of snow"
+    "text": "Glorify the Lord, O chill and cold, * drops of dew and flakes of snow."
    },
    {
     "n": 8,
