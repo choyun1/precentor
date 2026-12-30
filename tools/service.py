@@ -446,7 +446,7 @@ def lessons():
 
 
 def lesson_key(ref):
-    """'Genesis 3:1–22 or 3:1–15' -> 'genesis 3:1' (book, chapter and first verse)."""
+    """'Genesis 3:1–22 or 3:1–15' -> 'genesis 3:1' (book, chapter, and first verse)."""
     m = re.match(r'^\s*((?:\d\s*)?[A-Za-z]+)\s*(\d+)\s*:\s*(\d+)', ref.replace('–', '-'))
     return f'{m.group(1).lower().replace(" ", "")} {m.group(2)}:{m.group(3)}' if m else ref.strip().lower()
 

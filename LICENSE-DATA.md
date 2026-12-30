@@ -8,7 +8,7 @@ Copyright (c) 2026 Adrian Cho. Credit "Precentor, by Adrian Cho" with a link to 
 
 This covers, among others: the chant catalog (`chants/catalog.csv`), the LilyPond encodings of the chants,
 the mood vocabulary and the texts' mood tags (`moods.txt`, `texts/moods.csv`), the orders of service
-(`services.txt`), the lectionary psalm table (`reference/rcl_psalms.csv`) and the examples.
+(`services.txt`), the lectionary psalm table (`reference/rcl_psalms.csv`), and the examples.
 
 Not covered, because they are in the public domain or under their own license:
 

@@ -17,7 +17,7 @@
 # A label can say "{hymn|anthem}": it becomes "hymn" or "anthem" by what's sung ("Offertory hymn").
 # "lesson" is a kind too: a reading, written  Genesis 3:1-22 | Adam and Eve rebel against God …,
 # listed as "The First Lesson: …" (the summary comes from parish/lessons.csv if left out).
-# "repeat" lets a piece come any number of times, in any order (the lessons, hymns and carols of
+# "repeat" lets a piece come any number of times, in any order (the lessons, hymns, and carols of
 # Lessons and Carols): the planner then shows the service as a list to add to and rearrange.
 #
 # The planner picks the order named on the Sunday file's service: line, else the one named

@@ -39,7 +39,7 @@ people and says how it's used.
   music schedule spreadsheet, a personal sheet-music catalog) belongs in its `parish/` folder, not in code.
   Precentor must work for a user with no parish plugins at all (e.g. the music library falls back to
   `parish/library/catalog.csv`).
-- Never store a password, web-app address or secret (a plugin's either) in a repository; `tools/keystore.py` keeps
+- Never store a password, web-app address, or secret (a plugin's either) in a repository; `tools/keystore.py` keeps
   them in the OS keyring or `~/.precentor/`.
 - Saving in the planner makes real git commits in `parish/` (`tools/history.py`). When testing against a real
   parish folder, undo those commits afterward.

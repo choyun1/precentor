@@ -172,7 +172,7 @@ function seqCard() {
   }).join("");
   const adds = sl.filter(x => x.repeat || !(B.seq || []).some(([k]) => k === x.key));
   return `<div class="card"><h3 class="ctitle">The service <span class="hint">· ${esc(order)}, in the order it happens</span></h3>
-    <p class="hint" style="margin:0 0 12px">Add lessons, hymns and pieces in any order; ↑ ↓ move them. Lessons are numbered for you (The First Lesson…).${prev ? ` <span class="link" onclick="copySeq('${prev}')">Start from ${esc(prev)}'s order</span>` : ""}</p>
+    <p class="hint" style="margin:0 0 12px">Add lessons, hymns, and pieces in any order; ↑ ↓ move them. Lessons are numbered for you (The First Lesson…).${prev ? ` <span class="link" onclick="copySeq('${prev}')">Start from ${esc(prev)}'s order</span>` : ""}</p>
     <div class="svrow organist"><label>Organist</label><div><input type="text" class="fill" data-todo="Organist" placeholder="initials" value="${esc(B.svc.organist || "")}" onchange="setSvc('organist', this.value)" style="width:120px"></div></div>
     ${rows || '<p class="hint">Nothing yet.</p>'}
     <p style="margin:8px 0" class="hint">add: ${adds.map(x => `<span class="link" onclick="B.seq.push(['${x.key}','']); renderBuilder()">${esc(x.label.replace(/\s*\{hymn\|anthem\}/, ""))}</span>`).join(" · ")} · <span class="link" onclick="B.seq.push(['also','']); renderBuilder()">other</span></p>

@@ -11,7 +11,7 @@ parish/library/catalog.csv (UTF-8), one row per piece, and every column but Titl
     ID                             the piece's own number (L0001), given when it's added; a parish plugin's
                                    catalog may use its own (P0123)
     Composer, Title, Catalog no.   who and what; Years (1852-1924) completes "Title - Composer (dates)"
-    Format                         PDF, Octavo or Book (a piece can be a PDF and have octavos too)
+    Format                         PDF, Octavo, or Book (a piece can be a PDF and have octavos too)
     Season, Occasion               when it fits: advent christmas epiphany lent holy_week easter pentecost,
                                    or empty for any time; Occasion is a day or feast, e.g. Ascension
     File                           a PDF's path inside a score folder (any folders, any depth)
@@ -233,7 +233,7 @@ def clean(row):
     if not r['Title']:
         raise ValueError('a piece needs a title')
     if r['Format'] and r['Format'] not in FORMATS:
-        raise ValueError('Format is PDF, Octavo or Book')
+        raise ValueError('Format is PDF, Octavo, or Book')
     r['Season'] = r['Season'].lower().replace(' ', '_')
     r['Used as'] = r['Used as'].lower()
     if r['Used as'] and r['Used as'] not in USES:
@@ -501,7 +501,7 @@ ORGAN_TITLE = re.compile(r'\b(voluntary|prelude|fugue|toccata|invention|trio|imp
 
 
 def used_for(row):
-    """'choir', 'organ', 'both', 'canticle' or 'responses': what the planner offers the piece for. Organ music
+    """'choir', 'organ', 'both', 'canticle', or 'responses': what the planner offers the piece for. Organ music
     (its Voicing, else its title) comes first, so organ versets on the Magnificat stay organ music."""
     said = (row.get('Used as') or '').strip().lower()
     if said in USES:
@@ -519,7 +519,7 @@ def used_for(row):
 
 
 # The Evensong slots (services.txt) a canticle or a set of responses is offered in, by its title: a setting names
-# the canticle it sets, in English, Latin or German (Schütz's "Meine Seele erhebt den Herren" is a Magnificat,
+# the canticle it sets, in English, Latin, or German (Schütz's "Meine Seele erhebt den Herren" is a Magnificat,
 # his "Canticum Simeonis" a Nunc dimittis); a title naming neither (an "Evening Service", or "Used as: canticle"
 # on a title that says nothing) is taken as both, the way an evening service is usually sung.
 MAGNIFICAT = re.compile(r'\b(magnificat|meine seele erhebt|canticle of mary|song of mary)\b', re.I)

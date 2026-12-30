@@ -162,7 +162,7 @@ class Psalms(unittest.TestCase):
         self.assertNotIn(build.ONE_LINE, build.chant_markup(dict(c, quad=True), build.prefixed(c, 'cha')[1]))
 
     def test_no_verse_left_alone_on_a_page(self):
-        """Chant, title and the first two verses stay together, as do a psalm's last two verses and the Gloria."""
+        """Chant, title, and the first two verses stay together, as do a psalm's last two verses and the Gloria."""
         f = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
         f.write('psalm: 80:1-7,16-18\nchant: Macpherson-2\nservice: evensong\n')
         f.close()
@@ -214,7 +214,7 @@ class Chants(unittest.TestCase):
         self.assertEqual(len(chantinfo.info(os.path.join(ROOT, 'chants', 'Alcock-7.ly'))['phrases']), 1)   # a single
 
     def test_print_only_marks(self):
-        """Text, brackets and cue-size heads beside sung ones are printed but not played or counted."""
+        """Text, brackets, and cue-size heads beside sung ones are printed but not played or counted."""
         from chantparse import parse_voice
         notes, secs = parse_voice(
             "<g' \\tweak font-size #-3 e' \\tweak font-size -3 c'>2_\\markup \\italic \"Unison.\" | a4 e \\bar \"||\"\n"

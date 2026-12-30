@@ -60,10 +60,10 @@ def rebuild_later(what='Precentor'):
 
 # ------------------------------------------------------------------ checking what the page sends
 def safe_name(name):
-    """A file name the page may use: letters, digits, - and _; nothing that reaches another folder."""
+    """A file name the page may use: letters, digits, -, and _; nothing that reaches another folder."""
     name = name.strip() if isinstance(name, str) else ''
     if not name or name.startswith(('.', '-')) or not all(c.isalnum() or c in '-_' for c in name):
-        raise ValueError('file names may use letters, digits, - and _ only')
+        raise ValueError('file names may use letters, digits, -, and _ only')
     return name
 
 
@@ -200,7 +200,7 @@ def api_open(data):
 
 
 # ------------------------------------------------------------------ the music library (tools/library.py)
-# The server answers requests on threads, and each library write reads the catalog, changes it and writes it back:
+# The server answers requests on threads, and each library write reads the catalog, changes it, and writes it back:
 # two at once (a double click, two tabs) could lose one. The writes take turns.
 LIBRARY = threading.Lock()
 
@@ -465,7 +465,7 @@ def api_chant_details(data):
 
 
 def api_chant_import(data):
-    """A new chant's notes, key, time and composer from a MusicXML file (nothing saved: it opens in the editor)."""
+    """A new chant's notes, key, time, and composer from a MusicXML file (nothing saved: it opens in the editor)."""
     import base64, binascii, musicxml
     if not isinstance(data.get('file'), str):
         raise ValueError('file: the MusicXML file, base64')

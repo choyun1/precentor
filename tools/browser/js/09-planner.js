@@ -163,7 +163,7 @@ function renderBuilder() {
   $("#tab-builder").innerHTML = `${layoutOpen("builder")}
       <h3>Planning</h3><div class="seg"><button class="${B.mode !== "psalm" ? "on" : ""}" onclick="setMode('service')">Whole service</button><button class="${B.mode === "psalm" ? "on" : ""}" onclick="setMode('psalm')">Psalm only</button></div>
       <h3>Day</h3><input type="date" id="bdate" value="${esc(B.date)}" style="width:100%">
-      <p class="hint" style="margin:6px 0">${swatch(B.date)}${c ? lectLink(c.label + " · Year " + c.year, ((SV.lect || {})[B.date] || [])[3]) : B.date ? "Not in the calendar: type the psalm yourself." : "No date: a psalm on its own (a rehearsal, a one-off). Name the file below."}${B.mode === "psalm" && B.date ? ` <span class="link" onclick="setDate('')">no date</span>` : ""}</p>
+      <p class="hint" style="margin:6px 0">${swatch(B.date)}${c ? lectLink(c.label + " · Year " + c.year, ((SV.lect || {})[B.date] || [])[3]) : B.date ? "This date is not in the calendar, so type the psalm yourself." : "With no date, this is a psalm on its own (for a rehearsal or a one-off). Name the file below."}${B.mode === "psalm" && B.date ? ` <span class="link" onclick="setDate('')">no date</span>` : ""}</p>
       <h3>File name ${info("Use e.g. " + (B.date || "2026-12-24") + "-midnight for a second service that day.")}</h3><input type="text" id="bname" value="${esc(B.name)}" style="width:100%">
 
       <h3>Service</h3><select id="bservice">${[...new Set(SERVICES.concat([B.service]))].map(sv => `<option ${sv === B.service ? "selected" : ""}>${esc(sv)}</option>`).join("")}</select>
@@ -196,7 +196,7 @@ function renderBuilder() {
         ${SERVER ? `<button class="small" ${B.busy ? "disabled" : ""} onclick="checkSunday()">Save &amp; check</button>
         <button class="small primary" ${B.busy ? "disabled" : ""} onclick="buildSunday(false)">Save &amp; build PDF + images</button>
         <button class="small" ${B.busy ? "disabled" : ""} onclick="buildSunday(true)">PDF only</button>
-        <button class="small" onclick="downloadSummary()" title="A short text file of every service planned from today on: the day, the psalm and chant, the hymns, anthems and organ music">Summary (.txt)</button>` : ""}
+        <button class="small" onclick="downloadSummary()" title="A short text file of every service planned from today on: the day, the psalm and chant, the hymns, anthems, and organ music">Summary (.txt)</button>` : ""}
       </p>
       ${SERVER ? "" : `<p class="hint">Saving writes parish/sundays/${esc(B.name)}.txt (Chrome/Edge) or downloads it. To check and build from here, open the browser with the Precentor launcher (or <code>python tools/serve.py</code>).</p>`}
       ${B.status ? `<p><b style="font-weight:normal">${esc(B.status)}</b></p>` : ""}
@@ -418,7 +418,7 @@ function renderPicker() {
         `<button class="chip g-${esc(g.group)} ${PICKER.moods.has(t) ? "on" : ""}" data-pm="${esc(t)}">${esc(t)}</button>`).join("")}</div>`).join("")}
       <h3 class="hint" style="margin:10px 0 4px">Key</h3><select id="pkey"><option value="">any</option>${KEYS_PRESENT.map(k => `<option ${PICKER.key === k ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
       <h3 class="hint" style="margin:10px 0 4px">Mode</h3><select id="pmode"><option value="">any</option>${["Major", "Minor"].map(m => `<option ${PICKER.mode === m ? "selected" : ""}>${m}</option>`).join("")}<option value="other" ${PICKER.mode === "other" ? "selected" : ""}>modal / other</option></select>
-      <h3 class="hint" style="margin:10px 0 4px">Single, double or quadruple</h3><select id="psd"><option value="">any</option><option value="s" ${PICKER.sd === "s" ? "selected" : ""}>single</option><option value="d" ${PICKER.sd === "d" ? "selected" : ""}>double</option><option value="q" ${PICKER.sd === "q" ? "selected" : ""}>quadruple</option></select>
+      <h3 class="hint" style="margin:10px 0 4px">Single, double, or quadruple</h3><select id="psd"><option value="">any</option><option value="s" ${PICKER.sd === "s" ? "selected" : ""}>single</option><option value="d" ${PICKER.sd === "d" ? "selected" : ""}>double</option><option value="q" ${PICKER.sd === "q" ? "selected" : ""}>quadruple</option></select>
       <h3 class="hint" style="margin:10px 0 4px">Pinned</h3><select id="ppin">${[["", "all chants"], ["favorite", "favorites"], ["to try", "to try"], ["to check", "to check"]].map(([v, l]) => `<option value="${v}" ${PICKER.pin === v ? "selected" : ""}>${l}</option>`).join("")}</select>
       <h3 class="hint" style="margin:10px 0 4px">Rating at least</h3><select id="prt"><option value="0">any</option>${[1, 2, 3, 4, 5].map(n => `<option ${PICKER.minRating === n ? "selected" : ""}>${n}</option>`).join("")}</select>
       <h3 class="hint" style="margin:10px 0 4px">Sort</h3>${sortControl("picker", true)}
@@ -435,7 +435,7 @@ function renderPicker() {
         ${c.img ? `<img loading="lazy" src="${esc(chantImg(c))}" alt="">` : ""}
         ${notesBox(val(c, "notes"), false)}
       </div>`).join("")}
-      ${list.length > 80 ? '<p class="hint">Showing the first 80: narrow the filters to see others.</p>' : ""}
+      ${list.length > 80 ? '<p class="hint">Only the first 80 are shown. Narrow the filters to see the others.</p>' : ""}
     </div></div>`;
   $("#pq").oninput = e => { PICKER.q = e.target.value.toLowerCase(); renderPicker(); setTimeout(() => { const el = $("#pq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 0); };
   document.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { const t = b.dataset.pm; PICKER.moods.has(t) ? PICKER.moods.delete(t) : PICKER.moods.add(t); renderPicker(); });
@@ -473,7 +473,7 @@ function psalmBlock(p, pi, recent) {
     ${res.length ? `<details ${p.open ? "open" : ""} ontoggle="B.psalms[${pi}].open=this.open"><summary>The text</summary>
       <p class="hint" style="margin:6px 0 0">Click a verse number to put a † (second half again) on it or take it off, for this file only (the psalm text keeps its own).${SERVER ? " ✎ beside a verse changes its pointing for this service (✱ marks one changed); the text's own pointing is changed on the Psalms tab." : ""}${p.daggers ? ` <span class="link" onclick="B.psalms[${pi}].daggers=null; renderBuilder()">back to the text's own †</span>` : ""}</p>
       ${textBody(res, p).map(seg => `<div class="hint" style="margin-top:6px">${esc(seg.title)}</div>` + pointedHTML(withDaggers(seg.body, p.daggers), null, pi, seg.id)).join("")}</details>` : ""}
-    ${B.choir === false ? '<p class="hint" style="margin:6px 0">No choir this week: the psalm is said, so no chant (untick <i>no choir</i> under Options to choose one).</p>' : p.chants.map((c, ci) => {
+    ${B.choir === false ? '<p class="hint" style="margin:6px 0">There is no choir this week, so the psalm is said and has no chant. To choose one, untick <i>no choir</i> under Options.</p>' : p.chants.map((c, ci) => {
       const ch = CHANTS[c.name];
       return `<div class="moodrow"><span class="plabel">${ci === 0 ? "Chant" : "then"}</span> <input type="text" class="fill" data-todo="${esc((ci ? "Chant from v. " + (c.from || "?") : "Chant") + (p.spec ? " (Psalm " + p.spec + ")" : ""))}" list="chantlist" value="${esc(c.name)}" placeholder="chant, or e.g. tone 7a" style="width:170px"
         onchange="{ const r = /^tone[:\\s]/i.test(this.value.trim()) ? {name: this.value.trim(), shift: 0} : chantRef(this.value); B.psalms[${pi}].chants[${ci}].name=r.name; B.psalms[${pi}].chants[${ci}].shift=r.shift; renderBuilder(); }">

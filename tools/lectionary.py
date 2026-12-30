@@ -39,7 +39,7 @@ def advent1(y):
 
 
 def lect_year(d):
-    """A, B or C: the year that began on the First Sunday of Advent before (or on) this date."""
+    """A, B, or C: the year that began on the First Sunday of Advent before (or on) this date."""
     y = d.year if d >= advent1(d.year) else d.year - 1
     return 'ABC'[(y + 1) % 3 - 1] if (y + 1) % 3 else 'C'
 
@@ -247,7 +247,7 @@ def _pairs(v):
 
 
 def season(d):
-    """advent, christmas, epiphany, lent, holy_week, easter or pentecost (the season after Pentecost)."""
+    """advent, christmas, epiphany, lent, holy_week, easter, or pentecost (the season after Pentecost)."""
     y, E = d.year, easter(d.year)
     if d >= advent1(y):                       # Christmas from Christmas Eve, unless the 24th is Advent 4, a Sunday
         return 'advent' if d < D(y, 12, 24) or (d == D(y, 12, 24) and d.weekday() == 6) else 'christmas'

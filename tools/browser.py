@@ -469,7 +469,7 @@ def tones_data(redraw=False):
     return endings, groups
 
 
-PAGE = os.path.join(TOOLS, 'browser')       # the page: page.html, style.css and js/*.js, put together into one file
+PAGE = os.path.join(TOOLS, 'browser')       # the page: page.html, style.css, and js/*.js, put together into one file
 
 
 def icon_href():

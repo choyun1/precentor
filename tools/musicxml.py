@@ -5,11 +5,11 @@
 The four voices are found however the score is laid out: four parts (Soprano, Alto, Tenor, Bass), or two
 staves with two voices each (an SATB "closed score"), or two staves of two-note chords, or a mixture (chords
 in one bar, two voices in the next, one note for both in unison). In each staff the higher voice is the upper
-one; parts named Soprano, Alto, Tenor and Bass are taken by their names. Further staves (an organ part) are
+one; parts named Soprano, Alto, Tenor, and Bass are taken by their names. Further staves (an organ part) are
 left out, with a warning. Each voice becomes a voice of the chant (S_notes … B_notes) in LilyPond's relative
 notes, with its bars; a double barline ends a phrase (\\bar "||"), as does an empty bar between two (as some
 exporters write a double bar). Without any, a chant of 7 bars is taken as single (3 + 4) and of 14 as double
-(3 + 4 + 3 + 4). The key, the time and the composer come from the score too.
+(3 + 4 + 3 + 4). The key, the time, and the composer come from the score too.
 """
 import io, os, re, sys, zipfile
 from fractions import Fraction as F
@@ -101,7 +101,7 @@ def lily_dur(divs, per_quarter):
 
 
 class Event:
-    """A note, a chord or a rest in one voice: pitches [(name, midi)], length (divisions, of a quarter), tie."""
+    """A note, a chord, or a rest in one voice: pitches [(name, midi)], length (divisions, of a quarter), tie."""
     def __init__(self, pitches, divs, per_quarter, tie, bar):
         self.pitches, self.divs, self.per_quarter, self.tie, self.bar = pitches, divs, per_quarter, tie, bar
 
@@ -336,7 +336,7 @@ def to_parts(data, filename=''):
             warnings.append(f'took the voices by their names, leaving out {", ".join(others)}')
     else:
         if len(sung) < 4:
-            raise ValueError(f'found {len(sung)} voice(s); a chant has four (soprano, alto, tenor and bass)')
+            raise ValueError(f'found {len(sung)} voice(s); a chant has four (soprano, alto, tenor, and bass)')
         if len(sung) > 4:
             left = sorted({staves[i][0] or f'staff {staves[i][1]}' for i, _ in sung[4:]})
             warnings.append(f'the score has {len(sung)} voices; took the first four, leaving out {", ".join(left)}')

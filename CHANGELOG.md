@@ -6,6 +6,10 @@ history.
 
 ## Unreleased
 
+- Wording on the page: some hints that were a label and a colon are now full sentences (for example "Showing the
+  first 80: narrow the filters to see others." is now "Only the first 80 are shown. Narrow the filters to see the
+  others."), the Sync tooltip's list is written in sentences, and lists of three or more take the Oxford comma
+  ("Single, double, or quadruple"). 23 lines of the page's scripts change; what the page does is unchanged.
 - The demo's welcome note is reworded into plain sentences (one sentence of the page's text; nothing else on the
   page changes). The README is reworded the same way, with no change to what it says, and its section on the tabs
   is now headed "The tabs of Precentor".
@@ -14,7 +18,7 @@ history.
   chant first, which took about 3 minutes on a test machine, and before it printed nothing in that time, so it
   looked stuck. With a parish folder whose pictures are committed, the same step took under a second. No change to
   the page or any other output. The startup build also no longer stops after 15 minutes on a slow computer.
-- Music library: the Magnificat, Nunc dimittis and Preces slots of an Evensong now suggest the library's canticle
+- Music library: the Magnificat, Nunc dimittis, and Preces slots of an Evensong now suggest the library's canticle
   settings and responses, the way the anthem boxes suggest choir pieces. A piece counts as one by its "Used as"
   (new values: canticle, responses) or else its title (Magnificat, Nunc dimittis, Evening Service, Canticum
   Simeonis, Meine Seele erhebt; Preces, Responses), unless its voicing says organ. A setting of both canticles is
@@ -25,7 +29,7 @@ history.
   both sung as Advent carols; "Used as: choir" puts them back); with the St. Peter's plugin change, 44 more pieces
   appear (31 canticle settings, 13 sets of responses). A slot's "done N× before" now also counts the dates
   the record has for the library's piece under another name (links.csv), where the exact name was never sung.
-- Music library: whether a piece is for the choir, the organ or both is decided in one place. The planner's list
+- Music library: whether a piece is for the choir, the organ, or both is decided in one place. The planner's list
   doesn't change (0 of St. Peter's 720 rows). Where a PDF added in the planner is filed can: 15 of those rows, with
   no voicing and an organ title (Improvisation, Voluntary IV, BWV 721), now go to the organ folder, as the list
   already showed them. A piece marked "Used as: choir" is no longer filed as organ music because of its voicing.

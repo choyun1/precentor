@@ -133,7 +133,7 @@ function libChoices(v, where) {
   v = String(v || "").trim();
   if (!v || hymnsOf(v).length || splitPiece(v)[1]) return "";
   const rows = libTitled(v); if (rows.length < 2) return "";
-  return `<br><span class="hint">In the library by more than one composer: which? ${rows.map(r => `<span class="link" onclick="libPick('${esc(where)}', ${LIBRARY.rows.indexOf(r)})">${esc(r.Composer)}${r.Years ? " (" + esc(r.Years) + ")" : ""}</span>`).join(" · ")}</span>`;
+  return `<br><span class="hint">More than one piece in the library has this title. Choose its composer: ${rows.map(r => `<span class="link" onclick="libPick('${esc(where)}', ${LIBRARY.rows.indexOf(r)})">${esc(r.Composer)}${r.Years ? " (" + esc(r.Years) + ")" : ""}</span>`).join(" · ")}</span>`;
 }
 function libPick(where, i) {
   const j = where.indexOf(":"), w = where.slice(0, j), k = where.slice(j + 1);
@@ -299,7 +299,7 @@ function renderLibrary() {
     ${tools ? `<p style="margin:0 0 8px">${tools}</p>` : ""}${libScanCard()}${libEditCard()}
     <div id="libtable">${rows ? `<table class="libtable"><tr>${cols.map(th).join("")}</tr>${rows}</table>` : '<p class="hint">Nothing matches.</p>'}</div>
     ${more > 0 ? `<p style="margin:8px 0 0"><span class="hint">Showing ${LIBRARY_VIEW.shown} of ${hits.length}.</span> <button class="small" onclick="LIBRARY_VIEW.shown+=100; renderLibrary()">Show next ${Math.min(100, more)}</button> <button class="small" onclick="LIBRARY_VIEW.shown=Infinity; renderLibrary()">Show all</button></p>` : ""}
-    <p class="hint" style="margin:8px 0 0">${date ? `“+ service” puts a piece in the first empty anthem slot (organ music: the prelude or postlude; a canticle setting: its Magnificat and Nunc dimittis) of the service for ${esc(date)} in the Service planner. ` : ""}Organ, choir or Evensong comes from a piece's “Used as” (both: a choir piece you play on the organ), else its Voicing (“organ” alone is organ), else a guess from the title (Magnificat, Nunc dimittis, Responses). Kept in ${esc(LIBRARY.where)}${LIBRARY.rows.some(r => r.From) ? "; some pieces, seasons and organ music come from a plugin (change them where it reads them)" : ""}.</p></div>`;
+    <p class="hint" style="margin:8px 0 0">${date ? `“+ service” puts a piece in the first empty anthem slot (organ music: the prelude or postlude; a canticle setting: its Magnificat and Nunc dimittis) of the service for ${esc(date)} in the Service planner. ` : ""}Organ, choir, or Evensong comes from a piece's “Used as” (both: a choir piece you play on the organ), else its Voicing (“organ” alone is organ), else a guess from the title (Magnificat, Nunc dimittis, Responses). Kept in ${esc(LIBRARY.where)}${LIBRARY.rows.some(r => r.From) ? "; some pieces, seasons, and organ music come from a plugin (change them where it reads them)" : ""}.</p></div>`;
 }
 // Edit, in the Music library tab: the form, above the list
 function libEditOpen(i) { B.libEdit = LIBRARY.rows[i]; renderLibrary(); const e = $("#libedit"); if (e) e.scrollIntoView({block: "nearest"}); }
@@ -346,10 +346,10 @@ async function libScan() {
 }
 function libScanCard() {
   const s = B.libScan; if (!s) return "";
-  if (!s.new.length && !s.moved.length && !s.missing.length) return `<p class="hint">The score folders and the library agree: nothing new.</p>`;
+  if (!s.new.length && !s.moved.length && !s.missing.length) return `<p class="hint">The score folders and the library agree, so there is nothing new.</p>`;
   const opt = cur => `<option value="">any time</option>` + LIBRARY.seasons.map(x => `<option value="${x}" ${x === cur ? "selected" : ""}>${esc(SEASON_NAMES[x] || x)}</option>`).join("");
   return `<div style="margin:10px 0"><b style="font-weight:normal">In the score folders:</b>
-    ${s.new.length ? `<p class="hint" style="margin:4px 0">${s.new.length} new PDFs, read from their names: check them, then keep.</p>
+    ${s.new.length ? `<p class="hint" style="margin:4px 0">${s.new.length} new PDFs, with details read from their file names. Check them, then keep them.</p>
       <table class="libtable"><tr><th></th><th>Composer</th><th>Title</th><th>Season</th><th>File</th></tr>${s.new.map((r, i) => `<tr>
         <td><input type="checkbox" id="lk-${i}" checked></td><td><input type="text" id="lkc-${i}" value="${esc(r.Composer)}"></td>
         <td><input type="text" id="lkt-${i}" value="${esc(r.Title)}"></td><td><select id="lks-${i}">${opt(r.Season)}</select></td><td class="hint">${esc(r.File)}${r.Matches ? `<br>the PDF of ${esc(r.Matches)}, already in the library` : ""}</td></tr>`).join("")}</table>` : ""}

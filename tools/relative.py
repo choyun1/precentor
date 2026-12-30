@@ -21,7 +21,7 @@ ALIASES = {'ees': 'es', 'eeses': 'eses', 'aes': 'as', 'aeses': 'ases'}
 NAMES = {letter + accidental for letter in STEPS for accidental in ('', 'is', 'isis', 'es', 'eses')}
 NAMES = (NAMES - {'ees', 'eeses', 'aes', 'aeses'}) | {'es', 'eses', 'as', 'ases'} | set(ALIASES)
 
-# One token at a time. Comments, strings and Scheme values are kept whole so that nothing inside them is read as
+# One token at a time. Comments, strings, and Scheme values are kept whole so that nothing inside them is read as
 # a note. A word starting with a-g is a note only if it is one of NAMES.
 TOKEN = re.compile(r"""
     (?P<block_comment>%\{.*?%\})

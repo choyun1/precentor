@@ -1,7 +1,7 @@
 """Editing a chant from Precentor: its notes, voice by voice, its key and time, its credit line,
 and its facts in the catalog. The launcher (serve.py) calls these; nothing here runs on its own.
 
-A chant file keeps its layout (the score block, staff setup and anything unusual); only the parts the
+A chant file keeps its layout (the score block, staff setup, and anything unusual); only the parts the
 editor shows are replaced: the \\key and \\time in `global`, the composer credit in the \\header, and the
 body (and starting pitch) of each `X_notes = \\relative p { … }` voice.
 """
