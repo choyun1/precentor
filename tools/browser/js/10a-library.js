@@ -1,19 +1,27 @@
 // ---------- the music library (parish/library/catalog.csv; tools/library.py) ----------
 // Optional: with no library the planner works as before. Pieces are suggested for the day (its occasion, then its
-// season, then any time): the choir's in the anthem boxes, organ music in the prelude and postlude. A piece is added
+// season, then any time): the choir's in the anthem boxes, organ music in the prelude and postlude, canticle settings
+// in the Magnificat and Nunc dimittis, responses in the Preces (LIBRARY.slots; each row's _slots names it there). A piece is added
 // or changed with one form (under those boxes, and Edit in the Music library tab); it can also be added from what's
 // been done before, or from the score folders. links: what the record calls a piece -> its ID.
 const LIBRARY = SV.library || {rows: [], folders: false, seasons: [], formats: [], uses: ["choir", "organ", "both"], links: {}, where: "library/catalog.csv"};
 const SEASON_NAMES = {advent: "Advent", christmas: "Christmas", epiphany: "Epiphany", lent: "Lent", holy_week: "Holy Week",
   easter: "Easter", pentecost: "after Pentecost"};
 const libPiece = r => r.Composer ? `${r.Title} - ${r.Composer}${r.Years ? " (" + r.Years + ")" : ""}` : r.Title;
+// a piece as it's written in a slot: a setting of both canticles is "Magnificat in D major - …" in the Magnificat
+// (tools/library.py slot_titles), the rest as it is
+const libSlotPiece = (r, fam) => r._slots && r._slots[fam] ? libPiece(Object.assign({}, r, {Title: r._slots[fam]})) : libPiece(r);
+// the families of slots the library suggests for: anthems, organ music, and the Evensong slots it names
+const libFamilies = () => ["anthem", "organ"].concat(LIBRARY.slots || []);
 const libSurname = x => normT((String(x || "").replace(/\(.*?\)/g, "").trim().split(/\s+/).pop() || ""));
 // an index of the library, so each lookup isn't a walk through every piece (and every anthem sung)
 let LIBX = null;
 function libIndex() {
   if (LIBX && LIBX.rows === LIBRARY.rows && LIBX.n === LIBRARY.rows.length) return LIBX;
   const byTitle = new Map();
-  for (const r of LIBRARY.rows) { const k = normT(r.Title); if (!byTitle.has(k)) byTitle.set(k, []); byTitle.get(k).push(r); }
+  for (const r of LIBRARY.rows) for (const t of new Set([r.Title].concat(Object.values(r._slots || {})))) {   // and as each slot calls it
+    const k = normT(t); if (!byTitle.has(k)) byTitle.set(k, []); byTitle.get(k).push(r);
+  }
   const byId = new Map(LIBRARY.rows.filter(r => r.ID).map(r => [r.ID, r]));
   LIBX = {rows: LIBRARY.rows, n: LIBRARY.rows.length, byTitle, byId, found: new Map(), sung: null, options: {}, fam: new Map()};
   return LIBX;
@@ -34,18 +42,18 @@ function libOccasion(r) {
 }
 // 0: for this day, 1: this season, 2: any time, 3: another season
 const libRank = r => libOccasion(r) ? 0 : r.Season && r.Season === daySeason() ? 1 : !r.Season ? 2 : 3;
-// a piece's families in the record: organ music is done as a prelude or postlude, the rest as an anthem; a piece
-// "Used as" both, either
+// a piece's families in the record: organ music is done as a prelude or postlude, a canticle or responses in the
+// slots its _slots names, the rest as an anthem; a piece "Used as" both, either
 function libFams(r) {
   const X = libIndex();
-  if (!X.fam.has(r)) { const f = libFor(r); X.fam.set(r, f === "both" ? ["anthem", "organ"] : [f === "organ" ? "organ" : "anthem"]); }
+  if (!X.fam.has(r)) { const f = libFor(r); X.fam.set(r, r._slots ? Object.keys(r._slots) : f === "both" ? ["anthem", "organ"] : [f === "organ" ? "organ" : "anthem"]); }
   return X.fam.get(r);
 }
 function libSung(r) {
   const X = libIndex();
   if (!X.sung) {
     X.sung = new Map();
-    for (const f of ["anthem", "organ"]) for (const x of REPERTOIRE[f] || []) {
+    for (const f of libFamilies()) for (const x of REPERTOIRE[f] || []) {
       const hit = libFind(x[0]); if (!hit) continue;
       const had = X.sung.get(hit);                // the same piece under two names, or as an anthem and a voluntary
       X.sung.set(hit, had ? [...new Set(had.concat(x[1]))].sort() : x[1]);
@@ -57,16 +65,17 @@ function libWhere(r) {
   const bits = [r.Format, r.Location, r.Copies ? r.Copies + " copies" : "", r["Publisher no."] ? "order no. " + r["Publisher no."] : "", r.Voicing];
   return bits.filter(Boolean).map(esc).join(" · ");
 }
-// the suggestions for an anthem box (fam "anthem": the choir's pieces) or a prelude or postlude ("organ"): the
-// library for this day first, then everything done before that isn't in it
+// the suggestions for an anthem box (fam "anthem": the choir's pieces), a prelude or postlude ("organ"), or an
+// Evensong slot ("magnificat", "nunc dimittis", "preces"): the library for this day first, then everything done
+// before that isn't in it
 function libOptions(fam) {
   const X = libIndex(), key = fam + " " + (B.date || "");
   if (X.options[key] !== undefined) return X.options[key];
   const rows = LIBRARY.rows.filter(r => libReal(r) && libFams(r).includes(fam)).map(r => [libRank(r), r])
-    .sort((a, b) => a[0] - b[0] || normT(a[1].Title).localeCompare(normT(b[1].Title)));
+    .sort((a, b) => a[0] - b[0] || normT(libSlotPiece(a[1], fam)).localeCompare(normT(libSlotPiece(b[1], fam))));
   const lib = rows.map(([k, r]) => {
     const sung = libSung(r), when = k === 0 ? "for this day" : r.Season ? SEASON_NAMES[r.Season] || r.Season : "any time";
-    return `<option value="${esc(libPiece(r))}">${esc(when)}${r.Format ? " · " + esc(r.Format) : ""}${sung.length ? ` · ${sung.length}× · last ${esc(sung[sung.length - 1])}` : ` · not ${fam === "organ" ? "played" : "sung"} here yet`}</option>`;
+    return `<option value="${esc(libSlotPiece(r, fam))}">${esc(when)}${r.Format ? " · " + esc(r.Format) : ""}${sung.length ? ` · ${sung.length}× · last ${esc(sung[sung.length - 1])}` : ` · not ${fam === "organ" ? "played" : "sung"} here yet`}</option>`;
   });
   const rest = (REPERTOIRE[fam] || []).filter(x => !libFind(x[0])).map(r => `<option value="${esc(r[0])}">${r[1].length}× · last ${esc(r[1][r[1].length - 1])}</option>`);
   return (X.options[key] = lib.concat(rest).join(""));
@@ -110,12 +119,14 @@ function libComplete(v) {
   v = String(v || "").trim();
   if (!v || hymnsOf(v).length || splitPiece(v)[1]) return v;
   const rows = libTitled(v);
-  if (rows.length === 1) return libPiece(rows[0]);
+  if (rows.length === 1) return libTitledAs(rows[0], v);
   if (rows.length) return v;                                     // more than one: libChoices asks which
   const t = normT(v), done = new Set();
-  for (const f of ["anthem", "organ"]) for (const x of REPERTOIRE[f] || []) { const [xt, xc] = splitPiece(x[0]); if (xc && normT(xt) === t) done.add(x[0]); }
+  for (const f of libFamilies()) for (const x of REPERTOIRE[f] || []) { const [xt, xc] = splitPiece(x[0]); if (xc && normT(xt) === t) done.add(x[0]); }
   return done.size === 1 ? [...done][0] : v;
 }
+// the piece as v's title names it: a canticle setting by the slot title typed ("Magnificat in D major"), if it's that
+const libTitledAs = (r, v) => { const t = normT(splitPiece(v)[0]), k = Object.keys(r._slots || {}).find(f => normT(r._slots[f]) === t); return libSlotPiece(r, k); };
 const libTitled = v => (libIndex().byTitle.get(normT(splitPiece(v)[0])) || []).filter(r => r.Composer && libReal(r));
 // a title with no composer that more than one piece in the library has: which one (where: "svc:<slot>" or "seq:<row>")
 function libChoices(v, where) {
@@ -125,7 +136,8 @@ function libChoices(v, where) {
   return `<br><span class="hint">In the library by more than one composer: which? ${rows.map(r => `<span class="link" onclick="libPick('${esc(where)}', ${LIBRARY.rows.indexOf(r)})">${esc(r.Composer)}${r.Years ? " (" + esc(r.Years) + ")" : ""}</span>`).join(" · ")}</span>`;
 }
 function libPick(where, i) {
-  const v = libPiece(LIBRARY.rows[i]), j = where.indexOf(":"), w = where.slice(0, j), k = where.slice(j + 1);
+  const j = where.indexOf(":"), w = where.slice(0, j), k = where.slice(j + 1);
+  const v = libSlotPiece(LIBRARY.rows[i], w === "seq" ? B.seq[+k][0] : k);
   if (w === "seq") B.seq[+k][1] = v; else B.svc[k] = v;
   renderBuilder();
 }
@@ -150,7 +162,7 @@ function libForm(id, r, v, organ) {
   return `<div class="libform">
       ${box("t", "Title")}${box("c", "Composer")}${box("y", "Years", 'placeholder="1852-1924" style="width:7em"')}${box("k", "Catalog no.", 'placeholder="BWV 645" style="width:7em"')}
       <label>Season <select id="ls-${id}"><option value="">any time</option>${opt(LIBRARY.seasons, x.Season, SEASON_NAMES)}</select></label>
-      <label>Used as <select id="lu-${id}" title="where the planner offers it: a choir piece you play on the organ is both"><option value="">${r ? "from the voicing" : ""}</option>${opt(LIBRARY.uses || ["choir", "organ", "both"], x["Used as"], {choir: "choir", organ: "organ (prelude, postlude)", both: "both"})}</select></label>
+      <label>Used as <select id="lu-${id}" title="where the planner offers it: a choir piece you play on the organ is both"><option value="">${r ? "from the voicing" : ""}</option>${opt(LIBRARY.uses || ["choir", "organ", "both"], x["Used as"], {choir: "choir", organ: "organ (prelude, postlude)", both: "both", canticle: "canticle (Magnificat, Nunc dimittis)", responses: "responses (Preces)"})}</select></label>
       ${box("o", "Occasion", 'placeholder="e.g. Ascension"')}
       <label>Format <select id="lf-${id}"><option value=""></option>${opt(LIBRARY.formats, x.Format)}</select></label>
       ${box("v", "Voicing", 'placeholder="SATB, organ"')}${box("l", "Where the copies are", 'placeholder="e.g. choir library, box 14"')}
@@ -187,7 +199,8 @@ async function libSave(id, i) {
 // organ alone, or the choir (with or without organ): from the Voicing, else guessed from the title
 // choir, organ or both: decided by tools/library.py (used_for) and sent with each row
 const libFor = r => r._for || "choir";
-const FOR_NAMES = {choir: "Choir", organ: "Organ", both: "Choir, organ"};
+const FOR_NAMES = {choir: "Choir", organ: "Organ", both: "Choir, organ", canticle: "Canticle", responses: "Responses"};
+const libEvensong = r => libFor(r) === "canticle" || libFor(r) === "responses";
 const LIBRARY_VIEW = {q: "", only: "", shown: 100, key: ""};   // shown: how many rows the list shows (100 more at a time)
 const libLast = r => { const s = libSung(r); return s.length ? s[s.length - 1] : ""; };
 // each field: its label, its usual direction, the value to sort on (empty: last, whichever way)
@@ -257,7 +270,8 @@ function renderLibrary() {
     return;
   }
   const q = normT(LIBRARY_VIEW.q), real = LIBRARY.rows.filter(libReal);
-  const hits = real.filter(r => (!LIBRARY_VIEW.only || libFor(r) === LIBRARY_VIEW.only || libFor(r) === "both") && (!q || normT(libPiece(r) + " " + r.Occasion + " " + r.Voicing + " " + r.Location + " " + (r.Tags || "") + " " + (SEASON_NAMES[r.Season] || "")).includes(q)))
+  const only = r => { const o = LIBRARY_VIEW.only; return !o || (o === "evensong" ? libEvensong(r) : libFor(r) === o || libFor(r) === "both"); };
+  const hits = real.filter(r => only(r) && (!q || normT(libPiece(r) + " " + r.Occasion + " " + r.Voicing + " " + r.Location + " " + (r.Tags || "") + " " + (SEASON_NAMES[r.Season] || "")).includes(q)))
     .sort(libCompare);
   const key = JSON.stringify([LIBRARY_VIEW.q, LIBRARY_VIEW.only, LIBRARY_VIEW.levels]);
   if (key !== LIBRARY_VIEW.key) { LIBRARY_VIEW.key = key; LIBRARY_VIEW.shown = 100; }   // a new search, filter or sort starts at the top again
@@ -268,24 +282,24 @@ function renderLibrary() {
   const rows = hits.slice(0, LIBRARY_VIEW.shown).map(r => {
     const sung = libSung(r), i = LIBRARY.rows.indexOf(r), pdf = libPdf(r), fr = libFor(r);
     return `<tr><td>${pdf ? `<span class="link" title="open the PDF" onclick="libOpen(${i})">${esc(r.Title)}</span> <span class="hint">PDF</span>` : esc(r.Title)}
-        ${date ? ` <span class="link hint" title="put it in the first empty ${fr === "organ" ? "prelude or postlude" : "anthem slot"} of the service for ${esc(date)}" onclick="libUse(${i})">+ service</span>` : ""}${SERVER ? ` <span class="link hint" title="change it" onclick="libEditOpen(${i})">edit</span>` : ""}</td>
+        ${date ? ` <span class="link hint" title="put it in the first empty ${libSlotNames(r)} of the service for ${esc(date)}" onclick="libUse(${i})">+ service</span>` : ""}${SERVER ? ` <span class="link hint" title="change it" onclick="libEditOpen(${i})">edit</span>` : ""}</td>
       <td>${esc(r.Composer)}${r.Years ? ` <span class="hint">(${esc(r.Years)})</span>` : ""}</td>
       <td class="nowrap"><span class="forlabel ${fr}" title="${esc(r.Voicing || (fr === "organ" ? "organ alone (guessed from the title: set the Voicing to be sure)" : "the choir"))}">${FOR_NAMES[fr]}</span></td>
       <td class="hint nowrap">${r.Season ? esc(SEASON_NAMES[r.Season] || r.Season) : "any time"}</td>${where ? `<td class="hint libwhere">${libWhere(r)}</td>` : ""}
       <td class="hint nowrap">${sung.length ? `${sung.length}×, last ${esc(sung[sung.length - 1])}` : "not yet"}</td></tr>`;
   }).join("");
-  const tools = libTools(), nOrgan = real.filter(r => libFor(r) !== "choir").length;
+  const tools = libTools(), nOrgan = real.filter(r => libFor(r) !== "choir").length, nEvensong = real.filter(libEvensong).length;
   const seg = (v, label) => `<button class="${LIBRARY_VIEW.only === v ? "on" : ""}" onclick="LIBRARY_VIEW.only='${v}'; renderLibrary()">${label}</button>`;
   el.innerHTML = `<div class="card">
     <div style="display:flex;gap:10px 28px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px">
       <div style="width:min(340px,100%)"><input type="search" id="libq" value="${esc(LIBRARY_VIEW.q)}" placeholder="Find a title, composer, season, occasion…" oninput="LIBRARY_VIEW.q=this.value; libRefresh()" style="width:100%;box-sizing:border-box">
-        ${nOrgan ? `<div class="seg" style="max-width:340px;margin-top:6px">${seg("", "All")}${seg("choir", "Choir")}${seg("organ", "Organ")}</div>` : ""}
+        ${nOrgan ? `<div class="seg" style="max-width:340px;margin-top:6px">${seg("", "All")}${seg("choir", "Choir")}${seg("organ", "Organ")}${nEvensong ? seg("evensong", "Evensong") : ""}</div>` : ""}
         <p class="hint" style="margin:6px 0 0">${hits.length === real.length ? real.length + " pieces" : hits.length + " of " + real.length + " pieces"}${Object.keys(LIBRARY.pdfs || {}).length ? ` · ${Object.keys(LIBRARY.pdfs).length} with a PDF on this computer` : ""}</p></div>
       ${libSortControl()}</div>
     ${tools ? `<p style="margin:0 0 8px">${tools}</p>` : ""}${libScanCard()}${libEditCard()}
     <div id="libtable">${rows ? `<table class="libtable"><tr>${cols.map(th).join("")}</tr>${rows}</table>` : '<p class="hint">Nothing matches.</p>'}</div>
     ${more > 0 ? `<p style="margin:8px 0 0"><span class="hint">Showing ${LIBRARY_VIEW.shown} of ${hits.length}.</span> <button class="small" onclick="LIBRARY_VIEW.shown+=100; renderLibrary()">Show next ${Math.min(100, more)}</button> <button class="small" onclick="LIBRARY_VIEW.shown=Infinity; renderLibrary()">Show all</button></p>` : ""}
-    <p class="hint" style="margin:8px 0 0">${date ? `“+ service” puts a piece in the first empty anthem slot (organ music: the prelude or postlude) of the service for ${esc(date)} in the Service planner. ` : ""}Organ or choir comes from a piece's “Used as” (both: a choir piece you play on the organ), else its Voicing (“organ” alone is organ), else a guess from the title. Kept in ${esc(LIBRARY.where)}${LIBRARY.rows.some(r => r.From) ? "; some pieces, seasons and organ music come from a plugin (change them where it reads them)" : ""}.</p></div>`;
+    <p class="hint" style="margin:8px 0 0">${date ? `“+ service” puts a piece in the first empty anthem slot (organ music: the prelude or postlude; a canticle setting: its Magnificat and Nunc dimittis) of the service for ${esc(date)} in the Service planner. ` : ""}Organ, choir or Evensong comes from a piece's “Used as” (both: a choir piece you play on the organ), else its Voicing (“organ” alone is organ), else a guess from the title (Magnificat, Nunc dimittis, Responses). Kept in ${esc(LIBRARY.where)}${LIBRARY.rows.some(r => r.From) ? "; some pieces, seasons and organ music come from a plugin (change them where it reads them)" : ""}.</p></div>`;
 }
 // Edit, in the Music library tab: the form, above the list
 function libEditOpen(i) { B.libEdit = LIBRARY.rows[i]; renderLibrary(); const e = $("#libedit"); if (e) e.scrollIntoView({block: "nearest"}); }
@@ -298,15 +312,25 @@ function libRefresh() {
   renderLibrary();
   const q = $("#libq"); if (q) { q.focus(); if (pos !== null) q.setSelectionRange(pos, pos); }
 }
+// what "+ service" fills: "anthem slot", "prelude or postlude", "Magnificat or Nunc dimittis"…
+function libSlotNames(r) {
+  const fams = libFams(r);
+  if (r._slots) return fams.map(f => (anySlot(f) || {label: f}).label).join(" or ");
+  return fams.includes("anthem") ? "anthem slot" : "prelude or postlude";
+}
 function libUse(i) {
-  const r = LIBRARY.rows[i], v = libPiece(r), fams = libFams(r), mine = x => fams.includes(family(x)), fam = fams.join(" or ");
+  const r = LIBRARY.rows[i], fams = libFams(r), mine = x => fams.includes(family(x));
   if (isSeq()) {
     const s = slotsOf(curOrder()).find(mine);
-    B.seq.push([s ? s.key : "also", v]);
+    B.seq.push([s ? s.key : "also", libSlotPiece(r, s ? family(s) : "")]);
+  } else if (r._slots) {                          // a canticle setting: every slot of it that's empty (both canticles)
+    const empty = slotsOf(curOrder()).filter(mine).filter(x => !(B.svc[x.key] || "").trim());
+    if (!empty.length) { alert(`The ${libSlotNames(r)} of that service ${fams.length > 1 ? "are" : "is"} filled, or it has none: empty one first.`); return; }
+    empty.forEach(x => B.svc[x.key] = libSlotPiece(r, family(x)));
   } else {
     const s = slotsOf(curOrder()).filter(mine).find(x => !(B.svc[x.key] || "").trim());
-    if (!s) { alert(`Every ${fam === "organ" ? "prelude and postlude" : "anthem slot"} of that service is filled: empty one first.`); return; }
-    B.svc[s.key] = v;
+    if (!s) { alert(`Every ${libSlotNames(r)} of that service is filled: empty one first.`); return; }
+    B.svc[s.key] = libPiece(r);
   }
   $('nav button[data-tab="builder"]').click();
 }

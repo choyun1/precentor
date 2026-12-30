@@ -18,8 +18,10 @@ parish/library/catalog.csv (UTF-8), one row per piece, and every column but Titl
     Location, Copies, Publisher no.  where the paper copies are, how many, and the number to order more by
     Voicing, Words, Notes          e.g. SATB, or organ (organ alone: offered for the prelude and postlude);
                                    Words names its file in parish/anthems/
-    Used as                        choir, organ or both: where the planner offers it (a choir piece played
-                                   on the organ is "both"); empty: from the Voicing
+    Used as                        where the planner offers it: choir (the anthem boxes), organ (the prelude
+                                   and postlude), both (a choir piece played on the organ), canticle (the
+                                   Magnificat and Nunc dimittis) or responses (the Preces); empty: from the
+                                   Voicing, else the title
 
 What the record calls a piece, when that isn't the library's "Title - Composer", is linked to its ID in
 parish/library/links.csv (Record, ID), written when a piece is added or edited from a slot of the planner.
@@ -50,7 +52,7 @@ import paths   # noqa: E402
 
 COLUMNS = ['ID', 'Composer', 'Title', 'Catalog no.', 'Years', 'Format', 'Season', 'Occasion', 'Voicing', 'Used as',
            'File', 'Location', 'Copies', 'Publisher no.', 'Words', 'Notes']
-USES = ('choir', 'organ', 'both')
+USES = ('choir', 'organ', 'both', 'canticle', 'responses')
 FORMATS = ('PDF', 'Octavo', 'Book')
 SEASONS = ('advent', 'christmas', 'epiphany', 'lent', 'holy_week', 'easter', 'pentecost')
 DIR = os.path.join(paths.HOME, 'library')
@@ -235,7 +237,7 @@ def clean(row):
     r['Season'] = r['Season'].lower().replace(' ', '_')
     r['Used as'] = r['Used as'].lower()
     if r['Used as'] and r['Used as'] not in USES:
-        raise ValueError('Used as is choir, organ or both')
+        raise ValueError('Used as is ' + ', '.join(USES[:-1]) + ' or ' + USES[-1])
     if r['Season'] and r['Season'] not in SEASONS:
         raise ValueError('Season is one of ' + ', '.join(SEASONS) + ', or empty for any time')
     if r['Copies'] and not r['Copies'].isdigit():
@@ -499,15 +501,54 @@ ORGAN_TITLE = re.compile(r'\b(voluntary|prelude|fugue|toccata|invention|trio|imp
 
 
 def used_for(row):
-    """'choir', 'organ' or 'both': what the planner offers the piece for."""
+    """'choir', 'organ', 'both', 'canticle' or 'responses': what the planner offers the piece for. Organ music
+    (its Voicing, else its title) comes first, so organ versets on the Magnificat stay organ music."""
     said = (row.get('Used as') or '').strip().lower()
     if said in USES:
         return said
-    voicing = row.get('Voicing') or ''
+    voicing, title = row.get('Voicing') or '', row.get('Title') or ''
+    if voicing and ORGAN_VOICING.search(voicing) and not VOICES.search(voicing):
+        return 'organ'
+    if CANTICLE_TITLE.search(title):
+        return 'canticle'
+    if RESPONSES_TITLE.search(title):
+        return 'responses'
     if voicing:
-        return 'organ' if ORGAN_VOICING.search(voicing) and not VOICES.search(voicing) else 'choir'
-    title = row.get('Title') or ''
+        return 'choir'
     return 'organ' if ORGAN_TITLE.search(title) and not VOICES.search(title) else 'choir'
+
+
+# The Evensong slots (services.txt) a canticle or a set of responses is offered in, by its title: a setting names
+# the canticle it sets, in English, Latin or German (Schütz's "Meine Seele erhebt den Herren" is a Magnificat,
+# his "Canticum Simeonis" a Nunc dimittis); a title naming neither (an "Evening Service", or "Used as: canticle"
+# on a title that says nothing) is taken as both, the way an evening service is usually sung.
+MAGNIFICAT = re.compile(r'\b(magnificat|meine seele erhebt|canticle of mary|song of mary)\b', re.I)
+NUNC = re.compile(r'\b(nunc dimittis|canticum simeonis|song of simeon)\b', re.I)
+CANTICLE_TITLE = re.compile(MAGNIFICAT.pattern + '|' + NUNC.pattern + r'|\bevening (service|canticles)\b', re.I)
+RESPONSES_TITLE = re.compile(r'\b(preces|responses)\b', re.I)
+SLOTS = ('magnificat', 'nunc dimittis', 'preces')
+# "Magnificat and Nunc dimittis in D major", "Magnificat & Nunc dimittis, Great Service": the two canticles named
+# together, and what follows (the key or the service's name)
+BOTH_NAMED = re.compile(r'^\s*magnificat\s*(?:and|&|,)?\s*nunc dimittis\b[\s,:]*(.*)$', re.I)
+
+
+def slot_titles(row):
+    """{slot: what the piece is called there} for a canticle setting or a set of responses, else {}. A setting of
+    both canticles is named for each in its own slot, as a record of services writes them: "Magnificat and Nunc
+    dimittis in D major" is "Magnificat in D major" and "Nunc dimittis in D major"; "... Great Service" is
+    "Magnificat (Great Service)". A title that names neither canticle keeps its whole self, in brackets."""
+    use, title = used_for(row), (row.get('Title') or '').strip()
+    if use == 'responses':
+        return {'preces': title}
+    if use != 'canticle':
+        return {}
+    mag, nunc = bool(MAGNIFICAT.search(title)), bool(NUNC.search(title))
+    if mag != nunc:
+        return {'magnificat' if mag else 'nunc dimittis': title}
+    both = BOTH_NAMED.match(title)
+    rest = both.group(1).strip() if both else title
+    name = lambda c: c if not rest else f'{c} {rest}' if re.match(r'(in|on|for)\b', rest, re.I) else f'{c} ({rest})'
+    return {'magnificat': name('Magnificat'), 'nunc dimittis': name('Nunc dimittis')}
 
 
 def is_organ(row):
@@ -584,14 +625,19 @@ def folder_status(s=None):
 
 
 def rows_for_page(rows=None):
-    """The rows the page shows, each with _for: used_for's answer, so the page doesn't decide it again."""
-    return [dict(r, _for=used_for(r)) for r in shown(read() if rows is None else rows)]
+    """The rows the page shows, each with _for (used_for's answer) and, for a canticle or responses, _slots
+    (slot_titles'), so the page doesn't decide them again."""
+    out = []
+    for r in shown(read() if rows is None else rows):
+        slots = slot_titles(r)
+        out.append(dict(r, _for=used_for(r), **({'_slots': slots} if slots else {})))
+    return out
 
 
 def page_data():
     s = settings()
     return {'rows': rows_for_page(), **folder_status(s), 'pdfs': {}, 'seasons': list(SEASONS), 'formats': list(FORMATS),
-            'links': links(), 'uses': list(USES),
+            'links': links(), 'uses': list(USES), 'slots': list(SLOTS),
             'where': os.path.relpath(catalog_file(s), paths.HOME).replace(os.sep, '/')
             if catalog_file(s).startswith(paths.HOME) else catalog_file(s)}
 

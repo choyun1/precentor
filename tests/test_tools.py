@@ -838,6 +838,36 @@ class Library(unittest.TestCase):
         rows = self.L.rows_for_page([{'Title': 'Toccata', 'Composer': 'Widor'}, {'Title': 'Ave verum', 'Used as': 'both'}])
         self.assertEqual([r['_for'] for r in rows], ['organ', 'both'])
 
+    def test_canticles_and_responses_go_to_their_slots(self):
+        """The Magnificat and Nunc dimittis slots once suggested no library settings (issue 61): a setting is known by
+        its title or Used as, and a setting of both is named for each canticle in its own slot."""
+        L = self.L
+        cases = {
+            'Magnificat and Nunc dimittis in B flat': {'magnificat': 'Magnificat in B flat', 'nunc dimittis': 'Nunc dimittis in B flat'},
+            'Magnificat and Nunc dimittis Collegium Regale': {'magnificat': 'Magnificat (Collegium Regale)',
+                                                              'nunc dimittis': 'Nunc dimittis (Collegium Regale)'},
+            'Magnificat Nunc dimittis Great Service': {'magnificat': 'Magnificat (Great Service)', 'nunc dimittis': 'Nunc dimittis (Great Service)'},
+            'Magnificat and Nunc Dimittis': {'magnificat': 'Magnificat', 'nunc dimittis': 'Nunc dimittis'},
+            'Evening Service in G': {'magnificat': 'Magnificat (Evening Service in G)', 'nunc dimittis': 'Nunc dimittis (Evening Service in G)'},
+            'Magnificat Second Evening Service': {'magnificat': 'Magnificat Second Evening Service'},
+            'Nunc dimittis in D major': {'nunc dimittis': 'Nunc dimittis in D major'},
+            'Meine Seele erhebt den Herren': {'magnificat': 'Meine Seele erhebt den Herren'},
+            'Canticum Simeonis II': {'nunc dimittis': 'Canticum Simeonis II'},
+            'Preces Responses': {'preces': 'Preces Responses'},
+            'Queens Responses': {'preces': 'Queens Responses'},
+            'Ave verum corpus': {},
+        }
+        for title, slots in cases.items():
+            self.assertEqual(L.slot_titles({'Title': title, 'Voicing': 'SATB'}), slots, title)
+        self.assertEqual(L.used_for({'Title': 'Magnificat VI. Toni, 1. Versus', 'Voicing': 'organ'}), 'organ')   # organ versets
+        self.assertEqual(L.used_for({'Title': 'Magnificat in D major', 'Used as': 'choir'}), 'choir')            # Used as wins
+        self.assertEqual(L.slot_titles({'Title': 'Short Service', 'Used as': 'canticle'}),
+                         {'magnificat': 'Magnificat (Short Service)', 'nunc dimittis': 'Nunc dimittis (Short Service)'})
+        self.assertEqual(L.clean({'Title': 'x', 'Used as': 'Canticle'})['Used as'], 'canticle')
+        rows = L.rows_for_page([{'Title': 'Magnificat in G', 'Composer': 'Wood'}, {'Title': 'Vigilate', 'Composer': 'Byrd'}])
+        self.assertEqual([(r['_for'], r.get('_slots')) for r in rows], [('canticle', {'magnificat': 'Magnificat in G'}), ('choir', None)])
+        self.assertIn('slots', L.page_data())
+
     def test_a_pdf_isnt_left_behind_when_the_catalog_cant_be_written(self):
         from unittest import mock
         import serve, base64
