@@ -130,7 +130,8 @@ async function saveMusic() {
   if (after) after(); else if (!$("#tab-chants").hidden) renderChants();
 }
 
-// a new chant: its name and facts first, then the music editor
+// a new chant: its name and facts first, then the music editor. It starts private, because a chant saved as
+// public is published to GitHub at the next Sync; choosing public is a step taken on purpose.
 function newChant() {
   ME.imported = null;
   $("#dlgbody").innerHTML = `<h3>New chant</h3>
@@ -141,8 +142,8 @@ function newChant() {
       <label class="hint">Years<br><input type="text" id="nc-years" placeholder="1802-1882" style="width:110px"></label>
       <label class="hint">File name<br><input type="text" id="nc-name" placeholder="Turle-7" style="width:130px"></label>
       <label class="hint">Source<br><input type="text" id="nc-source" placeholder="ACP 065, a book…" style="width:200px"></label></div>
-    <p style="margin:8px 0"><label class="hint"><input type="radio" name="nc-where" value="public" checked> public domain (goes in chants/, shared)</label><br>
-      <label class="hint"><input type="radio" name="nc-where" value="private"> still under copyright (goes in parish/chants/, private)</label></p>
+    <p style="margin:8px 0"><label class="hint"><input type="radio" name="nc-where" value="private" checked> private: still under copyright, or not yet checked (goes in parish/chants/)</label><br>
+      <label class="hint"><input type="radio" name="nc-where" value="public"> public domain, checked (goes in chants/, which Sync publishes)</label></p>
     <p><button class="small primary" onclick="startNewChant()">Next: the music</button> <button class="small" onclick="dlg.close()">Cancel</button> <span class="hint" id="nc-msg"></span></p>`;
   dlg.showModal();
 }
