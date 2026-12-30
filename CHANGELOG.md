@@ -6,6 +6,11 @@ history.
 
 ## Unreleased
 
+- The launcher shows the build's progress while you wait at startup ("drawing the music of 324 chants…",
+  "20 of 324" and so on), and says when there is no parish folder. A fresh copy with no `parish/` draws every
+  chant first, which took about 3 minutes on a test machine, and before it printed nothing in that time, so it
+  looked stuck. With a parish folder whose pictures are committed, the same step took under a second. No change to
+  the page or any other output. The startup build also no longer stops after 15 minutes on a slow computer.
 - Music library: whether a piece is for the choir, the organ or both is decided in one place. The planner's list
   doesn't change (0 of St. Peter's 720 rows). Where a PDF added in the planner is filed can: 15 of those rows, with
   no voicing and an organ title (Improvisation, Voluntary IV, BWV 721), now go to the organ folder, as the list

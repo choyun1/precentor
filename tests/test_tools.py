@@ -1069,6 +1069,42 @@ class Server(unittest.TestCase):
         with mock.patch.object(serve, 'TOOLS', d), mock.patch.dict(os.environ, {'PYTHONIOENCODING': 'cp1252'}):
             self.assertEqual(serve.run(['tick.py']), (0, '\u2713 fine'))
 
+    def test_a_long_startup_step_shows_its_lines_as_they_come(self):
+        # a first build (no parish/ with its pictures) draws every chant for minutes; silent, it looked stuck
+        import io, serve, tempfile
+        from contextlib import redirect_stdout
+        from unittest import mock
+        d = tempfile.mkdtemp()
+        open(os.path.join(d, 'steps.py'), 'w', encoding='utf-8').write(
+            "import sys\nprint('  20 of 40')\nsys.stderr.write('could not draw X\\n')\nprint('\u2713 done')\nsys.exit(2)\n")
+        shown = io.StringIO()
+        with mock.patch.object(serve, 'TOOLS', d), redirect_stdout(shown):
+            code, out = serve.run(['steps.py'], show=True)
+        self.assertEqual(code, 2)
+        self.assertEqual(out, '20 of 40\ncould not draw X\n\u2713 done')     # still returned, as without show
+        self.assertIn('20 of 40', shown.getvalue())
+        self.assertIn('could not draw X', shown.getvalue())
+
+    def test_only_missing_or_older_chant_pictures_are_drawn(self):
+        import browser
+        d = tempfile.mkdtemp()
+        saved = browser.SITE
+        try:
+            browser.SITE = d
+            os.makedirs(os.path.join(d, 'notation'))
+            name = paths.catalog()[0]['Chant']
+            self.assertTrue(browser.needs_drawing(name))                         # no picture yet
+            img = os.path.join(d, 'notation', name + '.png')
+            open(img, 'w').close()
+            self.assertFalse(browser.needs_drawing(name))                        # newer than its chant file
+            self.assertTrue(browser.needs_drawing(name, redraw=True))
+            os.utime(img, (0, 0))
+            self.assertTrue(browser.needs_drawing(name))                         # older than its chant file
+            self.assertFalse(browser.needs_drawing('No-such-chant-9'))
+        finally:
+            browser.SITE = saved
+            subprocess.run(['rm', '-rf', d])
+
     def test_file_names(self):
         import serve
         self.assertEqual(serve.safe_name('2026-12-24-midnight'), '2026-12-24-midnight')

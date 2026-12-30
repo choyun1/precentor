@@ -25,8 +25,19 @@ MAX_BODY = 20 * 1024 * 1024
 
 
 # ------------------------------------------------------------------ running the tools
-def run(args, timeout=900):
+def run(args, timeout=900, show=False):
+    """Run one of the tools: (exit code, what it printed). show: also print its lines here as they come, with no
+    time limit, for a long step the person is waiting on at startup (a first build draws every chant)."""
     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')    # Windows' console code page can't print ✓
+    if show:
+        env['PYTHONUNBUFFERED'] = '1'                                    # each line as it is printed, not at the end
+        p = subprocess.Popen([PY, os.path.join(TOOLS, args[0])] + args[1:], cwd=ROOT, env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
+        lines = []
+        for line in p.stdout:
+            print('  ' + line.rstrip(), flush=True)
+            lines.append(line)
+        return p.wait(), ''.join(lines).strip()
     r = subprocess.run([PY, os.path.join(TOOLS, args[0])] + args[1:], cwd=ROOT, env=env,
                        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
     return r.returncode, (r.stdout + ('\n' + r.stderr if r.stderr.strip() else '')).strip()
@@ -35,10 +46,10 @@ def run(args, timeout=900):
 REBUILD = threading.Lock()
 
 
-def rebuild(what='Precentor'):
-    """Rebuild Precentor's pages, then record them (out of the History list)."""
+def rebuild(what='Precentor', show=False):
+    """Rebuild Precentor's pages, then record them (out of the History list). show: print its progress (see run)."""
     with REBUILD:
-        code, out = run(['browser.py'])
+        code, out = run(['browser.py'], show=show)
     history.record_generated(what)
     return code, out
 
@@ -673,21 +684,24 @@ def built_before_today():
 
 def main():
     history.ensure()
+    if not paths.PARISH:
+        print('There is no parish folder (parish/) yet. If your parish already has one (on GitHub, say), stop here '
+              '(Ctrl+C), clone it as parish/ and start again. Otherwise Precentor helps you make one once it opens.')
     if not os.path.exists(os.path.join(paths.SITE, 'data.js')):
         print('building the browser first…')
-        rebuild()
+        rebuild(show=True)
     import lectionary
     if len(lectionary.links()) < 100:               # first run: find the lectionary site's pages, in the background
         threading.Thread(target=lambda: run(['lectionary_links.py']), daemon=True).start()
     elif f'"linksSignature":"{lectionary.links_signature()}"' not in paths.read(os.path.join(paths.SITE, 'data.js')):
         print('updating the links to the lectionary…')        # the table changed since the page was built
-        rebuild()
+        rebuild(show=True)
     if page_out_of_date():
         print('the code has changed since the page was built: building it again…')
-        rebuild('after an update')
+        rebuild('after an update', show=True)
     elif built_before_today():
         print('a new day since the page was built: building it again…')
-        rebuild('on a new day')
+        rebuild('on a new day', show=True)
     import browser
     SERVING['code'] = browser.page_signature()       # what this launcher is running (see code_changed)
     srv = SERVING['srv'] = Server(('127.0.0.1', PORT), Handler)
