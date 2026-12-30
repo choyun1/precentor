@@ -28,7 +28,7 @@ const demoNote = () => PAGE.demo ? `<div class="card" style="margin-bottom:12px"
 // the launcher's first run: no parish folder yet
 function setupCard() {
   if (!SETUP) return "";
-  return `<div class="card" id="setup" style="margin-bottom:12px"><b>Welcome.</b> A few things about your parish, to make its own folder (<code>parish/</code>), where your services, notes and pointing will be kept. All of it can be changed later in <code>parish/parish.txt</code>.
+  return `<div class="card" id="setup" style="margin-bottom:12px"><b>Welcome.</b> A few things about your parish, to make its own folder (<code>parish/</code>), where your services, notes, and pointing will be kept. All of it can be changed later in <code>parish/parish.txt</code>.
     <label class="hint" style="display:block;margin:8px 0 4px">The parish's name (as on a service leaflet)<br><input type="text" id="su-name" style="width:100%" placeholder="St. Mary's, Anytown"></label>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
       <label class="hint">Season after Pentecost: lectionary track${info("Track 1 follows the Old Testament stories week by week (semicontinuous); Track 2 pairs the reading with the Gospel. The other is always offered too.")}<br><select id="su-track"><option value="2">Track 2</option><option value="1">Track 1</option></select></label>
@@ -63,7 +63,7 @@ function renderUpcoming() {
   const today = ymd();
   const all = PAGE.calendar.filter(c => c.date >= today), rows = all.slice(0, UPCOMING.n);
   const first = c => c.options.find(o => o.track === "Track " + PAGE.parish.track) || c.options[0];
-  $("#tab-upcoming").innerHTML = demoNote() + setupCard() + `<p class="count">The psalms appointed for the coming weeks${info("The Revised Common Lectionary (Episcopal edition). In the season after Pentecost, Track 1 is the semicontinuous psalm and Track 2 the one related to the Old Testament reading. Click a day for its psalms, their moods and chants to try.")}</p>
+  $("#tab-upcoming").innerHTML = demoNote() + setupCard() + `<p class="count">The psalms appointed for the coming weeks${info("The Revised Common Lectionary (Episcopal edition). In the season after Pentecost, Track 1 is the semicontinuous psalm and Track 2 the one related to the Old Testament reading. Click a day for its psalms, their moods, and chants to try.")}</p>
     <div class="clist">` + rows.map(c => {
     const open = UPCOMING.open.has(c.date), f = first(c);
     const status = c.planned.map(pl => `<span class="chip ${pl.sung ? "g-calm on" : "g-calm"}">${pl.sung ? "sung" : "planned"}: ${pl.choir === false ? "no choir" : esc(pl.chants.map(chantText).join(", ") || "chant not chosen")}</span>`).join(" ");
