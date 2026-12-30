@@ -6,6 +6,17 @@ history.
 
 ## Unreleased
 
+- Music library: the Magnificat, Nunc dimittis and Preces slots of an Evensong now suggest the library's canticle
+  settings and responses, the way the anthem boxes suggest choir pieces. A piece counts as one by its "Used as"
+  (new values: canticle, responses) or else its title (Magnificat, Nunc dimittis, Evening Service, Canticum
+  Simeonis, Meine Seele erhebt; Preces, Responses), unless its voicing says organ. A setting of both canticles is
+  named for each in its own slot ("Magnificat in B flat", "Nunc dimittis in B flat"), and picking it in one slot
+  fills the other if empty. What changes in St. Peter's library (measured by running `library.rows_for_page`
+  before and after on the parish's 778 rows plus the sheet-music catalog): 2 rows move out of the anthem
+  suggestions into the Magnificat (Pachelbel's Magnificat in D major and H. Praetorius's Magnificat quinti toni,
+  both sung as Advent carols; "Used as: choir" puts them back); with the St. Peter's plugin change, 44 more pieces
+  appear (31 canticle settings, 13 sets of responses). A slot's "done N× before" now also counts the dates
+  the record has for the library's piece under another name (links.csv), where the exact name was never sung.
 - Music library: whether a piece is for the choir, the organ or both is decided in one place. The planner's list
   doesn't change (0 of St. Peter's 720 rows). Where a PDF added in the planner is filed can: 15 of those rows, with
   no voicing and an organ title (Improvisation, Voluntary IV, BWV 721), now go to the organ folder, as the list

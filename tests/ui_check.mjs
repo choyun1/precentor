@@ -200,6 +200,31 @@ try {
     if (got.prelude !== "Toccata for the test - Nobody") throw new Error("+ service didn't fill the prelude: " + got.prelude);
     if (!got.add || got.voicing !== "organ") throw new Error("no 'add it to the library' under the postlude: " + JSON.stringify(got));
   });
+  await step("Planner: Evensong's canticles and responses, from the library", async () => {
+    const got = await page.evaluate(() => {
+      const keep = B.service; B.service = "Evensong";
+      // _for and _slots as tools/library.py's rows_for_page sends them: a setting of both canticles, and responses
+      LIBRARY.rows.push({Title: "Magnificat and Nunc dimittis in Q", Composer: "Nobody", Season: "", _for: "canticle",
+                         _slots: {magnificat: "Magnificat in Q", "nunc dimittis": "Nunc dimittis in Q"}},
+                        {Title: "Preces Responses for the test", Composer: "Nobody", Season: "", _for: "responses",
+                         _slots: {preces: "Preces Responses for the test"}});
+      libChanged(); B.svc.magnificat = ""; B.svc["nunc dimittis"] = ""; renderBuilder();
+      const list = id => [...document.querySelectorAll("#rep-" + id + " option")].map(o => o.value);
+      const mag = list("magnificat"), nunc = list("nunc_dimittis"), preces = list("preces"), anthem = list("anthem");
+      setSvc("magnificat", "Magnificat in Q - Nobody");        // picked in the Magnificat: the Nunc dimittis follows
+      const typed = B.svc["nunc dimittis"], hint = ($("#sh-magnificat") || {}).textContent || "";
+      B.svc.magnificat = ""; B.svc["nunc dimittis"] = "";
+      libUse(LIBRARY.rows.length - 2);                         // + service: both canticles
+      const used = [B.svc.magnificat, B.svc["nunc dimittis"]];
+      LIBRARY.rows.splice(-2); libChanged(); B.svc.magnificat = ""; B.svc["nunc dimittis"] = ""; B.service = keep; renderBuilder();
+      return {mag: mag.includes("Magnificat in Q - Nobody"), nunc: nunc.includes("Nunc dimittis in Q - Nobody"),
+              preces: preces.includes("Preces Responses for the test - Nobody"),
+              notAnthem: !anthem.some(v => /in Q|Responses for the test/.test(v)), typed, used, hint: /In the library/.test(hint)};
+    });
+    if (!got.mag || !got.nunc || !got.preces || !got.notAnthem) throw new Error("the suggestions are mixed up: " + JSON.stringify(got));
+    if (got.typed !== "Nunc dimittis in Q - Nobody" || !got.hint) throw new Error("the Nunc dimittis didn't follow: " + JSON.stringify(got));
+    if (got.used.join("|") !== "Magnificat in Q - Nobody|Nunc dimittis in Q - Nobody") throw new Error("+ service: " + got.used);
+  });
   await step("Sync: the confirmation opens and cancels", async () => {
     await page.click("button.sync"); await wait(200);
     await page.click("#syncpop button:has-text('Cancel')");
