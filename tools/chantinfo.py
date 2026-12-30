@@ -8,9 +8,9 @@ NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', '
 
 
 def key_label(tonic, mode):
-    m = re.match(r'([a-g])(is|es|s)?', tonic)
-    acc = {'is': '♯', 'es': '♭', 's': '♭', None: ''}[m.group(2)]
-    return m.group(1).upper() + acc, mode
+    match = re.match(r'([a-g])(is|es|s)?', tonic)
+    acc = {'is': '♯', 'es': '♭', 's': '♭', None: ''}[match.group(2)]
+    return match.group(1).upper() + acc, mode
 
 
 def first(x):
@@ -19,26 +19,26 @@ def first(x):
 
 def info(path, text=None):
     """The facts of the chant file at path (or of text, a chant not yet saved)."""
-    c = load_chant(text, is_text=True) if text is not None else load_chant(path)
-    tonic, mode = c['key'] or ('c', 'major')
+    chant = load_chant(text, is_text=True) if text is not None else load_chant(path)
+    tonic, mode = chant['key'] or ('c', 'major')
     voices = {}
-    for v, (notes, sections) in c['voices'].items():
-        ev, starts = [], {}
+    for voice, (notes, sections) in chant['voices'].items():
+        events, starts = [], {}
         for n in notes:
-            for h in (n if isinstance(n, list) else [n]):
-                ev.append([h.midi, float(h.start), float(h.dur)])
-                if h.section >= 1:
-                    starts[h.section] = min(starts.get(h.section, h.start), h.start)
-        voices[v] = {'events': ev, 'sections': sections, 'phrases': [float(starts[k]) for k in sorted(starts)]}
+            for head in (n if isinstance(n, list) else [n]):
+                events.append([head.midi, float(head.start), float(head.dur)])
+                if head.section >= 1:
+                    starts[head.section] = min(starts.get(head.section, head.start), head.start)
+        voices[voice] = {'events': events, 'sections': sections, 'phrases': [float(starts[key]) for key in sorted(starts)]}
     melody = voices.get('S_notes') or voices.get('Unison_notes') or next(iter(voices.values()))
-    sop = [e[0] for e in melody['events']]
-    name = lambda m: NAMES[m % 12] + str(m // 12 - 1)
-    k, md = key_label(tonic, mode)
+    sop = [event[0] for event in melody['events']]
+    name = lambda midi: NAMES[midi % 12] + str(midi // 12 - 1)
+    key, mode_name = key_label(tonic, mode)
     return {
-        'key': k, 'mode': md,
+        'key': key, 'mode': mode_name,
         'double': len(melody['sections']) >= 4,        # a double or a quadruple: more than one verse to the chant
         'quad': len(melody['sections']) >= 8,          # a quadruple chant: four verses
         'phrases': melody['phrases'],   # where each phrase after the first starts, in whole notes: Play breathes there
         'range': [name(min(sop)), name(max(sop))] if sop else None,
-        'voices': {v: d['events'] for v, d in voices.items()},
+        'voices': {voice: data['events'] for voice, data in voices.items()},
     }

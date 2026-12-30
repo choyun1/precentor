@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import build, chantedit, emit, history, lectionary, paths, service   # noqa: E402
 
-D = dt.date.fromisoformat
+iso_date = dt.date.fromisoformat
 
 
 class Calendar(unittest.TestCase):
@@ -18,24 +18,24 @@ class Calendar(unittest.TestCase):
         for date, key in [('2026-11-29', 'advent1'), ('2026-12-24', 'christmas_eve'), ('2023-12-24', 'advent4'),
                           ('2027-02-10', 'ash_wednesday'), ('2027-03-27', 'easter_vigil'), ('2027-05-16', 'pentecost'),
                           ('2026-11-22', 'proper29'), ('2026-11-01', 'all_saints'), ('2028-08-06', 'transfiguration')]:
-            self.assertEqual(lectionary.day_of(D(date))[0], key, date)
+            self.assertEqual(lectionary.day_of(iso_date(date))[0], key, date)
 
     def test_years(self):
-        self.assertEqual(lectionary.lect_year(D('2026-11-29')), 'B')
-        self.assertEqual(lectionary.lect_year(D('2026-11-22')), 'A')
-        self.assertEqual(lectionary.office_year(D('2026-11-29')), 'I')
+        self.assertEqual(lectionary.lect_year(iso_date('2026-11-29')), 'B')
+        self.assertEqual(lectionary.lect_year(iso_date('2026-11-22')), 'A')
+        self.assertEqual(lectionary.office_year(iso_date('2026-11-29')), 'I')
 
     def test_colors(self):
-        self.assertEqual(lectionary.color(D('2023-12-24')), lectionary.SEASON_COLORS['advent'])  # Advent 4, a Sunday
-        self.assertEqual(lectionary.color(D('2026-12-24')), 'white')                               # Christmas Eve
-        self.assertEqual(lectionary.color(D('2026-11-01')), 'white')                               # All Saints
-        self.assertEqual(lectionary.color(D('2027-03-26')), 'black')                               # Good Friday
-        self.assertEqual(lectionary.color(D('2027-06-27')), 'green')
+        self.assertEqual(lectionary.color(iso_date('2023-12-24')), lectionary.SEASON_COLORS['advent'])  # Advent 4, a Sunday
+        self.assertEqual(lectionary.color(iso_date('2026-12-24')), 'white')                               # Christmas Eve
+        self.assertEqual(lectionary.color(iso_date('2026-11-01')), 'white')                               # All Saints
+        self.assertEqual(lectionary.color(iso_date('2027-03-26')), 'black')                               # Good Friday
+        self.assertEqual(lectionary.color(iso_date('2027-06-27')), 'green')
 
     def test_christmas_eve_kept_on_advent_4(self):
-        a = lectionary.appointed(D('2028-12-24'), key='christmas_eve')
-        self.assertEqual(a['label'], 'Christmas Eve')
-        self.assertTrue(a['psalm'])
+        appointed = lectionary.appointed(iso_date('2028-12-24'), key='christmas_eve')
+        self.assertEqual(appointed['label'], 'Christmas Eve')
+        self.assertTrue(appointed['psalm'])
 
     def test_a_weekday_feast_not_observed_is_left_out(self):
         import browser
@@ -47,18 +47,18 @@ class Calendar(unittest.TestCase):
             self.assertIn('not observed:  holy_name', open(txt, encoding='utf-8').read())
             self.assertEqual(lectionary.set_observed('presentation', False, txt), ['holy_name', 'presentation'])
             self.assertEqual(open(txt, encoding='utf-8').read().count('not observed:'), 1)
-            cal = browser.calendar(weeks=60, today=D('2026-12-15'))
-            days = {c['date']: c for c in cal}
+            cal = browser.calendar(weeks=60, today=iso_date('2026-12-15'))
+            days = {day['date']: day for day in cal}
             self.assertNotIn('2027-01-01', days)                       # Holy Name on a Friday: gone
             self.assertNotIn('2027-02-02', days)                       # The Presentation on a Tuesday: gone
             self.assertIn('2028-01-02', days)                          # Sundays stay
             self.assertEqual(days['2027-01-06']['remove'], 'epiphany')  # Remove: a weekday feast every year
             self.assertEqual(days['2027-01-03']['remove'], '2027-01-03')  # a Sunday just that day
             self.assertEqual(lectionary.set_observed('2027-01-03', False, txt), ['holy_name', 'presentation', '2027-01-03'])
-            cal = browser.calendar(weeks=60, today=D('2026-12-15'))
-            self.assertNotIn('2027-01-03', {c['date'] for c in cal})
+            cal = browser.calendar(weeks=60, today=iso_date('2026-12-15'))
+            self.assertNotIn('2027-01-03', {day['date'] for day in cal})
             self.assertEqual(browser.NOT_OBSERVED['2027-01-03'], 'Second Sunday after Christmas (Jan 3, 2027)')
-            self.assertIn('2028-01-02', {c['date'] for c in cal})
+            self.assertIn('2028-01-02', {day['date'] for day in cal})
             self.assertEqual(lectionary.set_observed('2027-01-03', True, txt), ['holy_name', 'presentation'])
             self.assertEqual(lectionary.set_observed('holy_name', True, txt), ['presentation'])
             self.assertRaises(ValueError, lectionary.set_observed, '../x', False, txt)
@@ -71,7 +71,7 @@ class Calendar(unittest.TestCase):
 
 class Psalms(unittest.TestCase):
     def test_two_psalms_as_one(self):
-        self.assertEqual([os.path.basename(p) for p, _ in build.resolve('42 and 43')], ['Psalm_042.txt', 'Psalm_043.txt'])
+        self.assertEqual([os.path.basename(path) for path, _ in build.resolve('42 and 43')], ['Psalm_042.txt', 'Psalm_043.txt'])
 
     def test_optional_verses(self):
         self.assertEqual(build.parse_verses('1-8,(9-11),12', optional=False), [1, 2, 3, 4, 5, 6, 7, 8, 12])
@@ -81,31 +81,31 @@ class Psalms(unittest.TestCase):
         self.assertTrue(build.resolve('89 Part I')[0][0].endswith('Psalm_089_Part_1.txt'))
 
     def plan(self, text):
-        f = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
-        f.write(text)
-        f.close()
+        file = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
+        file.write(text)
+        file.close()
         try:
-            return build.plan(build.parse_sunday(f.name))
+            return build.plan(build.parse_sunday(file.name))
         finally:
-            os.unlink(f.name)
+            os.unlink(file.name)
 
     def test_a_late_first_chant_is_refused(self):
         with self.assertRaises(SystemExit):
             self.plan('psalm: 23\nchant: Turle-2 from 3\n')
 
     def test_the_chant_before_carries_on(self):
-        ps = self.plan('psalm: 23\nchant: Turle-2\npsalm: 24\nchant: Goss-1 from 5\n')
-        self.assertEqual([(s['chant'], s['verses'][0]['n']) for s in ps[1]['sections']], [('Turle-2', 1), ('Goss-1', 5)])
+        psalms = self.plan('psalm: 23\nchant: Turle-2\npsalm: 24\nchant: Goss-1 from 5\n')
+        self.assertEqual([(section['chant'], section['verses'][0]['n']) for section in psalms[1]['sections']], [('Turle-2', 1), ('Goss-1', 5)])
 
     def test_this_sundays_pointing(self):
-        ps = self.plan('psalm: 23\nchant: Turle-2\nverse:   1  The | LORD is my | shepherd; *\n'
+        psalms = self.plan('psalm: 23\nchant: Turle-2\nverse:   1  The | LORD is my | shepherd; *\n'
                        '              I shall | not be | in | want.\n')
-        v1 = ps[0]['sections'][0]['verses'][0]
-        self.assertEqual(v1['lines'][0]['text'], 'The | LORD is my | shepherd; *')
-        self.assertEqual(v1['lines'][1]['half'], 2)
+        first_verse = psalms[0]['sections'][0]['verses'][0]
+        self.assertEqual(first_verse['lines'][0]['text'], 'The | LORD is my | shepherd; *')
+        self.assertEqual(first_verse['lines'][1]['half'], 2)
         import check_texts
-        self.assertEqual(check_texts.verse_problems('Psalm_023.txt', v1), [])
-        wrong = dict(v1, lines=[dict(v1['lines'][0], text='The | LORD is my | shepherd;'), v1['lines'][1]])
+        self.assertEqual(check_texts.verse_problems('Psalm_023.txt', first_verse), [])
+        wrong = dict(first_verse, lines=[dict(first_verse['lines'][0], text='The | LORD is my | shepherd;'), first_verse['lines'][1]])
         self.assertTrue(check_texts.verse_problems('Psalm_023.txt', wrong))      # no *
 
     def test_divided_word_pointing(self):
@@ -116,72 +116,72 @@ class Psalms(unittest.TestCase):
         self.assertEqual(check_texts.verse_problems('Canticle_3.txt', good), [])
         bad = pointed.parse('x\n1   My soul doth | magni - fy the | Lord, *\n'
                             '      and my spirit hath rejoiced in God my Savior.')['verses'][0]
-        self.assertTrue(any('magni- . -fy' in p for p in check_texts.verse_problems('Canticle_3.txt', bad)))
+        self.assertTrue(any('magni- . -fy' in problem for problem in check_texts.verse_problems('Canticle_3.txt', bad)))
 
     def test_this_services_music(self):
         """music: lines change a chant's voices for one service (an empty one silent), never the chant's file."""
-        f = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
-        f.write('psalm: 23\nchant: Turle-2 down 2\nmusic:   A_notes silent\n'
+        file = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
+        file.write('psalm: 23\nchant: Turle-2 down 2\nmusic:   A_notes silent\n'
                 'music:   S_notes g\' a2 | d,4 e | f2 \\bar "||" g2 | a4 a | a d | d cis | \\bar "||" '
                 'd2 | c4 bes | a2 \\bar "||" a2 | a4 g | f e | d2 | \\bar "||"\n')
-        f.close()
+        file.close()
         try:
-            s = build.parse_sunday(f.name)
+            sunday = build.parse_sunday(file.name)
         finally:
-            os.unlink(f.name)
-        music = s['chant_music']['Turle-2']
+            os.unlink(file.name)
+        music = sunday['chant_music']['Turle-2']
         self.assertIsNone(music['A_notes'])
         self.assertEqual(music['S_notes'][0], "g'")
         before = paths.read(paths.chant_file('Turle-2'))
-        c = build.load_music('Turle-2 down 2', music)
-        self.assertIn('\\transpose d c', c['score'])
+        chant = build.load_music('Turle-2 down 2', music)
+        self.assertIn('\\transpose d c', chant['score'])
         self.assertEqual(paths.read(paths.chant_file('Turle-2')), before)           # the chant itself untouched
         text = chantedit.service_text(before, music)
         alto = re.search(r'A_notes = .*?\n}', text, re.S).group(0)
         self.assertNotRegex(alto.split('{', 1)[1], r'(?<![\\\w])[a-g]')               # silent: spacers only
         self.assertEqual(chantedit.check(text)[0], [])
-        report = '\n'.join(build.checks(s, build.plan(s), {'Turle-2 down 2': c}))
+        report = '\n'.join(build.checks(sunday, build.plan(sunday), {'Turle-2 down 2': chant}))
         self.assertIn('Turle-2: music changed for this service (alto silent, soprano)', report)
         with self.assertRaises(SystemExit):                                         # a music: line needs a chant
             self.plan('psalm: 23\nmusic: A_notes silent\n')
 
     def test_a_bar_too_long(self):
         text = paths.read(paths.chant_file('Turle-2'))
-        p = chantedit.parts(text)
-        p['voices'][0]['body'] = p['voices'][0]['body'].replace('a2', 'a1', 1)
-        self.assertIn('Soprano: bar 1 is too long for 2/4', chantedit.check(chantedit.apply(text, p))[0])
+        chant_parts = chantedit.parts(text)
+        chant_parts['voices'][0]['body'] = chant_parts['voices'][0]['body'].replace('a2', 'a1', 1)
+        self.assertIn('Soprano: bar 1 is too long for 2/4', chantedit.check(chantedit.apply(text, chant_parts))[0])
         self.assertEqual(chantedit.spacers('a2 | <d fis>4 e~ | d?2 \\bar "||" r4 bes, |'), 's2 | s4 s | s2 \\bar "||" s4 s |')
 
     def test_chant_on_one_line(self):
         """A single or double chant is printed on one system (no line break at its bar lines); a quadruple may break."""
-        c = build.load_music('Macpherson-2')
-        m = build.chant_markup(c, build.prefixed(c, 'cha')[1])
-        self.assertIn(build.ONE_LINE, m)
-        self.assertEqual(m.count('\\layout'), 1)
+        chant = build.load_music('Macpherson-2')
+        markup = build.chant_markup(chant, build.prefixed(chant, 'cha')[1])
+        self.assertIn(build.ONE_LINE, markup)
+        self.assertEqual(markup.count('\\layout'), 1)
         self.assertIn('\\layout { ' + build.ONE_LINE, build.one_line('\\score { { c1 } }'))
-        self.assertNotIn(build.ONE_LINE, build.chant_markup(dict(c, quad=True), build.prefixed(c, 'cha')[1]))
+        self.assertNotIn(build.ONE_LINE, build.chant_markup(dict(chant, quad=True), build.prefixed(chant, 'cha')[1]))
 
     def test_no_verse_left_alone_on_a_page(self):
         """Chant, title, and the first two verses stay together, as do a psalm's last two verses and the Gloria."""
-        f = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
-        f.write('psalm: 80:1-7,16-18\nchant: Macpherson-2\nservice: evensong\n')
-        f.close()
+        file = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
+        file.write('psalm: 80:1-7,16-18\nchant: Macpherson-2\nservice: evensong\n')
+        file.close()
         try:
-            s = build.parse_sunday(f.name)
+            sunday = build.parse_sunday(file.name)
         finally:
-            os.unlink(f.name)
-        s['gloria'] = True
-        ps = build.plan(s)
+            os.unlink(file.name)
+        sunday['gloria'] = True
+        psalms = build.plan(sunday)
         chants = {'Macpherson-2': build.load_music('Macpherson-2')}
-        ly = build.choir_ly(s, ps, chants, {'Macpherson-2': 'cha'}, tempfile.gettempdir())
+        ly = build.choir_ly(sunday, psalms, chants, {'Macpherson-2': 'cha'}, tempfile.gettempdir())
         body = ly[ly.index('\n\\markup', ly.index('% ====')) + 1:]
-        kept = ['\\noPageBreak' in b for b in re.split(r'\n(?=\\markup)', body)]
+        kept = ['\\noPageBreak' in block for block in re.split(r'\n(?=\\markup)', body)]
         # blocks: chant, title, v1, v2, ..., v17, v18, Gloria 1, Gloria 2
         self.assertEqual(kept[:3], [True, True, True])       # chant, title, verse 1 held to what follows
         self.assertFalse(kept[3])                            # a break may come after verse 2
         self.assertEqual(kept[-5:], [False, True, True, True, False])   # v16 | v17 + v18 + Gloria
         self.assertEqual(len(kept), 2 + 10 + 2)
-        ly = build.choir_ly(s, ps, chants, {'Macpherson-2': 'cha'}, tempfile.gettempdir(), frozenset({(0, 16)}))
+        ly = build.choir_ly(sunday, psalms, chants, {'Macpherson-2': 'cha'}, tempfile.gettempdir(), frozenset({(0, 16)}))
         self.assertIn('\\pageBreak', ly)
         self.assertNotIn('\\noPageBreak\n% chant reprinted', ly)
 
@@ -197,20 +197,20 @@ class Chants(unittest.TestCase):
         self.assertEqual(paths.split_chant('Goss-6'), ('Goss-3', 4))
 
     def test_transposed_key(self):
-        c = build.load_music('Turle-2 down 2')
-        self.assertEqual(c['key'][2], 'C')
-        self.assertIn('\\transpose d c', c['score'])
+        chant = build.load_music('Turle-2 down 2')
+        self.assertEqual(chant['key'][2], 'C')
+        self.assertIn('\\transpose d c', chant['score'])
         self.assertEqual(build.load_music('Attwood-1 up 1')['key'][2], 'A')
 
     def test_playback_notes(self):
         """Play's notes are midi numbers (middle C = 60), and a chant says where each phrase after the first starts."""
         import chantinfo
-        d = chantinfo.info(os.path.join(ROOT, 'chants', 'Alcock-2.ly'))
-        self.assertEqual(d['range'], ['D4', 'D5'])
-        self.assertEqual(min(m for m, _, _ in d['voices']['S_notes']), 62)       # D4
-        self.assertTrue(d['double'])
-        self.assertEqual(len(d['phrases']), 3)
-        self.assertEqual(d['phrases'][1], 3.5)                                    # the second half: after 7 bars of semibreves
+        info = chantinfo.info(os.path.join(ROOT, 'chants', 'Alcock-2.ly'))
+        self.assertEqual(info['range'], ['D4', 'D5'])
+        self.assertEqual(min(midi for midi, _, _ in info['voices']['S_notes']), 62)       # D4
+        self.assertTrue(info['double'])
+        self.assertEqual(len(info['phrases']), 3)
+        self.assertEqual(info['phrases'][1], 3.5)                                    # the second half: after 7 bars of semibreves
         self.assertEqual(len(chantinfo.info(os.path.join(ROOT, 'chants', 'Alcock-7.ly'))['phrases']), 1)   # a single
 
     def test_print_only_marks(self):
@@ -220,7 +220,7 @@ class Chants(unittest.TestCase):
             "<g' \\tweak font-size #-3 e' \\tweak font-size -3 c'>2_\\markup \\italic \"Unison.\" | a4 e \\bar \"||\"\n"
             "\\set Score.repeatCommands = #'((volta \"for Gloria.\")) f2^\\markup { \\italic \"Harmony, ad lib.\" } |"
             " <\\parenthesize \\tweak font-size -3 e e,>2 \\set Score.repeatCommands = #'((volta #f)) \\bar \"||\"")
-        flat = [n.label() if not isinstance(n, list) else [h.label() for h in n] for n in notes]
+        flat = [n.label() if not isinstance(n, list) else [head.label() for head in n] for n in notes]
         self.assertEqual(flat, ["g'", 'a', 'e', 'f', 'e,'])
         self.assertEqual(secs, [2, 2])
 
@@ -229,14 +229,14 @@ class Chants(unittest.TestCase):
         import chantinfo
         phrase = "c2 | d4 e | f2 \\bar \"||\"\n  g2 | a4 g | f4 e | d2 \\bar \"||\"\n"
         text = chantedit.template()
-        p = chantedit.parts(text)
-        for v in p['voices']:
-            v['start'], v['body'] = "c'", phrase * 4
-        out = chantedit.apply(text, p)
+        chant_parts = chantedit.parts(text)
+        for voice in chant_parts['voices']:
+            voice['start'], voice['body'] = "c'", phrase * 4
+        out = chantedit.apply(text, chant_parts)
         self.assertEqual(chantedit.check(out)[0], [])
-        d = chantinfo.info(None, out)
-        self.assertTrue(d['quad'] and d['double'])
-        self.assertEqual(len(d['phrases']), 7)
+        info = chantinfo.info(None, out)
+        self.assertTrue(info['quad'] and info['double'])
+        self.assertEqual(len(info['phrases']), 7)
         self.assertFalse(chantinfo.info(os.path.join(ROOT, 'chants', 'Alcock-2.ly'))['quad'])
 
     def test_tone_pitch(self):
@@ -259,28 +259,28 @@ class Chants(unittest.TestCase):
 
     def test_junior_labels(self):
         import browser
-        cs = [dict(id=i, composer=c, key='Ab', mode='Major') for i, c in (
+        chants = [dict(id=i, composer=composer, key='Ab', mode='Major') for i, composer in (
             ('WoodwardG-1', 'Woodward, George'), ('WoodwardJr-1', 'Woodward, Jr., Richard'),
             ('Camidge-1', 'Camidge, Matthew'), ('CamidgeJr-1', 'Camidge, John Jr.'),
             ('CooperJr-1', 'Cooper, George (junior)'))]
-        browser.label_chants(cs)
-        self.assertEqual([c['label'] for c in cs], ['G. Woodward in A♭', 'R. Woodward Jr. in A♭',
+        browser.label_chants(chants)
+        self.assertEqual([composer['label'] for composer in chants], ['G. Woodward in A♭', 'R. Woodward Jr. in A♭',
                                                     'M. Camidge in A♭', 'J. Camidge Jr. in A♭', 'Cooper in A♭'])
 
 
 class ChantEditing(unittest.TestCase):
     def test_parts_round_trip(self):
         text = paths.read(paths.chant_file('Turle-2'))
-        p = chantedit.parts(text)
-        self.assertEqual([v['var'] for v in p['voices']], ['S_notes', 'A_notes', 'T_notes', 'B_notes'])
-        self.assertEqual(chantedit.parts(chantedit.apply(text, p)), p)
+        chant_parts = chantedit.parts(text)
+        self.assertEqual([voice['var'] for voice in chant_parts['voices']], ['S_notes', 'A_notes', 'T_notes', 'B_notes'])
+        self.assertEqual(chantedit.parts(chantedit.apply(text, chant_parts)), chant_parts)
 
     def test_an_edit_lands(self):
         text = paths.read(paths.chant_file('Turle-2'))
-        p = chantedit.parts(text)
-        p['key'] = {'tonic': 'c', 'mode': 'minor'}
-        p['voices'][0]['body'] = 'c2 | ' + p['voices'][0]['body']      # a bar too many in the soprano's first phrase
-        out = chantedit.apply(text, p)
+        chant_parts = chantedit.parts(text)
+        chant_parts['key'] = {'tonic': 'c', 'mode': 'minor'}
+        chant_parts['voices'][0]['body'] = 'c2 | ' + chant_parts['voices'][0]['body']      # a bar too many in the soprano's first phrase
+        out = chantedit.apply(text, chant_parts)
         self.assertIn('\\key c \\minor', out)
         self.assertTrue(chantedit.check(out)[0])            # said so
 
@@ -301,43 +301,43 @@ def musicxml(voices, closed=False, double_bars=True, fifths=1, chords=False):
     """A small partwise MusicXML score from {voice: [bars: [(step, alter, octave, quarters)]]}, as an editor exports it:
     four parts, or (closed) two staves with two voices each, or (chords) two staves of two-note chords."""
     closed = closed or chords
-    def note(step, alter, octave, q, staff, voice, chord=False):
+    def note(step, alter, octave, quarters, staff, voice, chord=False):
         return (f"<note>{'<chord/>' if chord else ''}<pitch><step>{step}</step>{f'<alter>{alter}</alter>' if alter else ''}"
-                f"<octave>{octave}</octave></pitch><duration>{int(q * 2)}</duration><voice>{voice}</voice>"
+                f"<octave>{octave}</octave></pitch><duration>{int(quarters * 2)}</duration><voice>{voice}</voice>"
                 f"{f'<staff>{staff}</staff>' if closed else ''}</note>")
     names = list(voices)
     layout = [[(names[0], 1, 1), (names[1], 1, 2)], [(names[2], 2, 3), (names[3], 2, 4)]] if closed else \
              [[(n, 1, 1)] for n in names]
     n_bars = len(voices[names[0]])
     parts, plist = [], []
-    for pi, group in enumerate(layout):
-        pid = f'P{pi + 1}'
+    for part_index, group in enumerate(layout):
+        pid = f'P{part_index + 1}'
         plist.append(f'<score-part id="{pid}"><part-name>{group[0][0]}</part-name></score-part>')
         measures = []
-        for b in range(n_bars):
+        for bar_index in range(n_bars):
             body = ''
-            if b == 0:
+            if bar_index == 0:
                 body += (f'<attributes><divisions>2</divisions><key><fifths>{fifths}</fifths><mode>major</mode></key>'
                          f'<time><beats>2</beats><beat-type>4</beat-type></time>{"<staves>2</staves>" if closed else ""}</attributes>')
             if chords:                             # the two voices of a staff on one stem: <note/><note><chord/>…
-                (hi, staff, _), (lo, _, _) = group
-                body += ''.join(note(*u, staff, 1) + note(*l, staff, 1, chord=True)
-                                for u, l in zip(voices[hi][b], voices[lo][b]))
+                (upper, staff, _), (lower, _, _) = group
+                body += ''.join(note(*upper_note, staff, 1) + note(*lower_note, staff, 1, chord=True)
+                                for upper_note, lower_note in zip(voices[upper][bar_index], voices[lower][bar_index]))
             else:
-                for gi, (name, staff, voice) in enumerate(group):
-                    if gi:
+                for group_index, (name, staff, voice) in enumerate(group):
+                    if group_index:
                         body += '<backup><duration>4</duration></backup>'
-                    body += ''.join(note(*n, staff, voice) for n in voices[name][b])
-            if double_bars and b in (2, n_bars - 1):
+                    body += ''.join(note(*n, staff, voice) for n in voices[name][bar_index])
+            if double_bars and bar_index in (2, n_bars - 1):
                 body += '<barline location="right"><bar-style>light-light</bar-style></barline>'
-            measures.append(f'<measure number="{b + 1}">{body}</measure>')
+            measures.append(f'<measure number="{bar_index + 1}">{body}</measure>')
         parts.append(f'<part id="{pid}">' + ''.join(measures) + '</part>')
     return ('<?xml version="1.0"?><score-partwise version="3.1"><identification>'
             '<creator type="composer">A. N. Other (1850-1920)</creator></identification>'
             f'<part-list>{"".join(plist)}</part-list>{"".join(parts)}</score-partwise>').encode()
 
 
-H, Q = 2, 1      # a half note and a quarter, in quarters
+H, Q = 2, 1      # a half note and a quarter, in quarters (short, so the phrase tables below stay readable)
 SATB = {         # a single chant in G: 3 bars + 4 bars
     'Soprano': [[('B', 0, 4, H)], [('C', 0, 5, Q), ('B', 0, 4, Q)], [('A', 0, 4, H)],
                 [('D', 0, 5, H)], [('C', 0, 5, Q), ('B', 0, 4, Q)], [('A', 0, 4, Q), ('F', 1, 4, Q)], [('G', 0, 4, H)]],
@@ -381,9 +381,9 @@ class MusicXML(unittest.TestCase):
     def test_compressed_mxl(self):
         import io, zipfile
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w') as z:
-            z.writestr('META-INF/container.xml', '<container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>')
-            z.writestr('score.xml', musicxml(SATB))
+        with zipfile.ZipFile(buf, 'w') as archive:
+            archive.writestr('META-INF/container.xml', '<container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>')
+            archive.writestr('score.xml', musicxml(SATB))
         self.check_import(buf.getvalue())
 
     def test_too_few_voices(self):
@@ -394,35 +394,35 @@ class MusicXML(unittest.TestCase):
             mx.to_parts(b'<score-timewise/>')
 
 
-def N(name, q, voice=1, staff=None, chord=False, tie=False, extra='', rest=False, hidden=False):
+def N(name, quarters, voice=1, staff=None, chord=False, tie=False, extra='', rest=False, hidden=False):
     """One MusicXML <note> ("fis4" names: step, alteration, octave as F#4): q in quarters, 2 divisions each."""
     if rest:
         pitch = '<rest/>'
     else:
-        m = re.fullmatch(r'([A-G])(#|b)?(\d)', name)
-        alter = {'#': 1, 'b': -1}.get(m.group(2), 0)
-        pitch = f"<pitch><step>{m.group(1)}</step>{f'<alter>{alter}</alter>' if alter else ''}<octave>{m.group(3)}</octave></pitch>"
+        match = re.fullmatch(r'([A-G])(#|b)?(\d)', name)
+        alter = {'#': 1, 'b': -1}.get(match.group(2), 0)
+        pitch = f"<pitch><step>{match.group(1)}</step>{f'<alter>{alter}</alter>' if alter else ''}<octave>{match.group(3)}</octave></pitch>"
     hide = ' print-object="no"' if hidden else ''
     tied = '<tie type="start"/>' if tie else ''
-    on = f'<staff>{staff}</staff>' if staff else ''
-    return (f"<note{hide}>{extra}{'<chord/>' if chord else ''}{pitch}<duration>{int(q * 2)}</duration>"
-            f"{tied}<voice>{voice}</voice>{on}</note>")
+    staff_tag = f'<staff>{staff}</staff>' if staff else ''
+    return (f"<note{hide}>{extra}{'<chord/>' if chord else ''}{pitch}<duration>{int(quarters * 2)}</duration>"
+            f"{tied}<voice>{voice}</voice>{staff_tag}</note>")
 
 
-def BACK(q):
-    return f'<backup><duration>{int(q * 2)}</duration></backup>'
+def BACK(quarters):
+    return f'<backup><duration>{int(quarters * 2)}</duration></backup>'
 
 
 def score(parts, fifths=1, mode='major', time=('2', '4'), staves=None):
     """parts: [(name, [measure contents])]: a partwise MusicXML score (bytes)."""
     plist, body = '', ''
-    for i, (name, ms) in enumerate(parts):
+    for i, (name, bars) in enumerate(parts):
         plist += f'<score-part id="P{i + 1}"><part-name>{name}</part-name></score-part>'
         attrs = (f'<attributes><divisions>2</divisions><key><fifths>{fifths}</fifths><mode>{mode}</mode></key>'
                  f'<time><beats>{time[0]}</beats><beat-type>{time[1]}</beat-type></time>'
                  f'{f"<staves>{staves}</staves>" if staves else ""}</attributes>')
         body += f'<part id="P{i + 1}">' + ''.join(
-            f'<measure number="{k + 1}">{attrs if k == 0 else ""}{m}</measure>' for k, m in enumerate(ms)) + '</part>'
+            f'<measure number="{index + 1}">{attrs if index == 0 else ""}{bar_xml}</measure>' for index, bar_xml in enumerate(bars)) + '</part>'
     return (f'<?xml version="1.0"?><score-partwise><part-list>{plist}</part-list>{body}</score-partwise>').encode()
 
 
@@ -432,8 +432,8 @@ PHRASE = {'S': [['A4:2'], ['D4:1', 'E4:1'], ['F4:2']], 'A': [['D4:2'], ['D4:1', 
           'T': [['F3:2'], ['A3:1', 'A3:1'], ['A3:2']], 'B': [['D3:2'], ['F3:1', 'A3:1'], ['D3:2']]}
 
 
-def bar(notes, **k):
-    return ''.join(N(*(n.split(':')[0], float(n.split(':')[1])), **k) for n in notes)
+def bar(notes, **options):
+    return ''.join(N(*(n.split(':')[0], float(n.split(':')[1])), **options) for n in notes)
 
 
 class MusicXMLScores(unittest.TestCase):
@@ -445,13 +445,13 @@ class MusicXMLScores(unittest.TestCase):
     def notes(self, parts):
         """{voice: [(midi…, start, length)]} of the imported chant, by the chant files' own reader."""
         from chantparse import load_chant
-        c = load_chant(chantedit.apply(chantedit.template(), parts), is_text=True)
-        return {v[0]: [tuple(sorted(h.midi for h in (n if isinstance(n, list) else [n]))) + (n[0].start if isinstance(n, list) else n.start,)
-                       for n in ns] for v, (ns, _) in c['voices'].items()}
+        chant = load_chant(chantedit.apply(chantedit.template(), parts), is_text=True)
+        return {voice[0]: [tuple(sorted(head.midi for head in (n if isinstance(n, list) else [n]))) + (n[0].start if isinstance(n, list) else n.start,)
+                       for n in voice_notes] for voice, (voice_notes, _) in chant['voices'].items()}
 
     def four_parts(self, phrase=PHRASE, names=('Soprano', 'Alto', 'Tenor', 'Bass'), last=DBL):
-        return score([(nm, [bar(b) + (last if i == 2 else '') for i, b in enumerate(phrase[v])])
-                      for nm, v in zip(names, 'SATB')])
+        return score([(label, [bar(notes) + (last if i == 2 else '') for i, notes in enumerate(phrase[voice])])
+                      for label, voice in zip(names, 'SATB')])
 
     def test_reference(self):
         parts, info = self.imp(self.four_parts())
@@ -461,13 +461,13 @@ class MusicXMLScores(unittest.TestCase):
     def test_musescore_closed_score_with_unison(self):
         """One part, two staves; voices 1-2 on the upper staff and 5-6 on the lower (MuseScore's numbering);
         in the first bar the alto sings with the soprano (no voice 2), and in the second it has hidden rests."""
-        P = PHRASE
-        ms = [bar(P['S'][0], voice=1, staff=1) + BACK(2) + bar(P['T'][0], voice=5, staff=2) + BACK(2) + bar(P['B'][0], voice=6, staff=2),
-              bar(P['S'][1], voice=1, staff=1) + BACK(2) + N('', 2, voice=2, staff=1, rest=True, hidden=True) + BACK(2)
-              + bar(P['T'][1], voice=5, staff=2) + BACK(2) + bar(P['B'][1], voice=6, staff=2),
-              bar(P['S'][2], voice=1, staff=1) + BACK(2) + bar(P['A'][2], voice=2, staff=1) + BACK(2)
-              + bar(P['T'][2], voice=5, staff=2) + BACK(2) + bar(P['B'][2], voice=6, staff=2) + DBL]
-        parts, _ = self.imp(score([('Choir', ms)], staves=2))
+        phrase = PHRASE
+        bars = [bar(phrase['S'][0], voice=1, staff=1) + BACK(2) + bar(phrase['T'][0], voice=5, staff=2) + BACK(2) + bar(phrase['B'][0], voice=6, staff=2),
+              bar(phrase['S'][1], voice=1, staff=1) + BACK(2) + N('', 2, voice=2, staff=1, rest=True, hidden=True) + BACK(2)
+              + bar(phrase['T'][1], voice=5, staff=2) + BACK(2) + bar(phrase['B'][1], voice=6, staff=2),
+              bar(phrase['S'][2], voice=1, staff=1) + BACK(2) + bar(phrase['A'][2], voice=2, staff=1) + BACK(2)
+              + bar(phrase['T'][2], voice=5, staff=2) + BACK(2) + bar(phrase['B'][2], voice=6, staff=2) + DBL]
+        parts, _ = self.imp(score([('Choir', bars)], staves=2))
         got, ref = self.notes(parts), self.notes(self.imp(self.four_parts())[0])
         self.assertEqual(got['S'], ref['S'])
         self.assertEqual(got['A'][:3], got['S'][:3])            # unison where the alto had no notes of its own
@@ -476,25 +476,25 @@ class MusicXMLScores(unittest.TestCase):
 
     def test_the_higher_voice_is_the_upper_one(self):
         """Voice 1 isn't always the top one (Finale may put the alto there): the higher line is taken as the soprano."""
-        P = PHRASE
-        ms = [bar(P['A'][k]) + BACK(2) + bar(P['S'][k], voice=2) for k in range(3)]
-        lo = [bar(P['T'][k]) + BACK(2) + bar(P['B'][k], voice=2) for k in range(3)]
-        parts, _ = self.imp(score([('Upper', ms), ('Lower', lo)]))
+        phrase = PHRASE
+        upper_bars = [bar(phrase['A'][index]) + BACK(2) + bar(phrase['S'][index], voice=2) for index in range(3)]
+        lower_bars = [bar(phrase['T'][index]) + BACK(2) + bar(phrase['B'][index], voice=2) for index in range(3)]
+        parts, _ = self.imp(score([('Upper', upper_bars), ('Lower', lower_bars)]))
         self.assertEqual(self.notes(parts), self.notes(self.imp(self.four_parts())[0]))
 
     def test_chords_and_voices_mixed_in_a_staff(self):
-        P = PHRASE
-        def chords(hi, lo):        # two voices on one stem, as chords
-            return ''.join(N(a.split(':')[0], float(a.split(':')[1])) + N(b.split(':')[0], float(b.split(':')[1]), chord=True)
-                           for a, b in zip(hi, lo))
-        upper = [chords(P['S'][0], P['A'][0]), bar(P['S'][1]) + BACK(2) + bar(P['A'][1], voice=2), chords(P['S'][2], P['A'][2]) + DBL]
-        lower = [chords(P['T'][k], P['B'][k]) for k in range(3)]
+        phrase = PHRASE
+        def chords(upper, lower):        # two voices on one stem, as chords
+            return ''.join(N(upper_note.split(':')[0], float(upper_note.split(':')[1])) + N(lower_note.split(':')[0], float(lower_note.split(':')[1]), chord=True)
+                           for upper_note, lower_note in zip(upper, lower))
+        upper = [chords(phrase['S'][0], phrase['A'][0]), bar(phrase['S'][1]) + BACK(2) + bar(phrase['A'][1], voice=2), chords(phrase['S'][2], phrase['A'][2]) + DBL]
+        lower = [chords(phrase['T'][index], phrase['B'][index]) for index in range(3)]
         parts, _ = self.imp(score([('Women', upper), ('Men', lower)]))
         self.assertEqual(self.notes(parts), self.notes(self.imp(self.four_parts())[0]))
 
     def test_a_divided_voice_stays_divided(self):
-        P = dict(PHRASE, S=[['A4:2'], ['D4:1', 'E4:1'], ['F4:2']])
-        data = self.four_parts(P).replace(b'<pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note>',
+        phrase = dict(PHRASE, S=[['A4:2'], ['D4:1', 'E4:1'], ['F4:2']])
+        data = self.four_parts(phrase).replace(b'<pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note>',
                                           b'<pitch><step>F</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note>'
                                           b'<note><chord/><pitch><step>A</step><octave>4</octave></pitch><duration>4</duration><voice>1</voice></note>', 1)
         parts, _ = self.imp(data)
@@ -502,52 +502,52 @@ class MusicXMLScores(unittest.TestCase):
 
     def test_an_organ_part_is_left_out(self):
         organ = [bar(['D4:2']) + BACK(2) + bar(['A3:2'], voice=2)] * 3
-        parts, info = self.imp(score([(n, [bar(b) + (DBL if i == 2 else '') for i, b in enumerate(PHRASE[v])])
-                                      for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')] + [('Organ', organ)]))
-        self.assertTrue(any('leaving out Organ' in w for w in info['warnings']))
+        parts, info = self.imp(score([(n, [bar(notes) + (DBL if i == 2 else '') for i, notes in enumerate(PHRASE[voice])])
+                                      for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')] + [('Organ', organ)]))
+        self.assertTrue(any('leaving out Organ' in warning for warning in info['warnings']))
         self.assertEqual(self.notes(parts), self.notes(self.imp(self.four_parts())[0]))
 
     def test_parts_by_their_names(self):
-        rev = score([(nm, [bar(b) + (DBL if i == 2 else '') for i, b in enumerate(PHRASE[v])])
-                     for nm, v in (('Bass', 'B'), ('Tenor', 'T'), ('Alto', 'A'), ('Soprano', 'S'))])
+        rev = score([(label, [bar(notes) + (DBL if i == 2 else '') for i, notes in enumerate(PHRASE[voice])])
+                     for label, voice in (('Bass', 'B'), ('Tenor', 'T'), ('Alto', 'A'), ('Soprano', 'S'))])
         parts, info = self.imp(rev)
         self.assertEqual(self.notes(parts), self.notes(self.imp(self.four_parts())[0]))
         self.assertEqual(info['warnings'], [])
 
     def test_voices_by_name_among_instruments(self):
         flute = [bar(['D5:2'])] * 3
-        named = score([('Flute', flute)] + [(n, [bar(b) + (DBL if i == 2 else '') for i, b in enumerate(PHRASE[v])])
-                                            for n, v in zip(('Soprano', 'Alto', 'Tenor', 'Bass'), 'SATB')])
+        named = score([('Flute', flute)] + [(n, [bar(notes) + (DBL if i == 2 else '') for i, notes in enumerate(PHRASE[voice])])
+                                            for n, voice in zip(('Soprano', 'Alto', 'Tenor', 'Bass'), 'SATB')])
         parts, info = self.imp(named)
         self.assertEqual(self.notes(parts), self.notes(self.imp(self.four_parts())[0]))
-        self.assertTrue(any('leaving out Flute' in w for w in info['warnings']), info['warnings'])
-        P = PHRASE                                                  # two staves named for two voices each, organ first
-        closed = score([('Organ', flute)] + [(nm, [bar(P[hi][k]) + BACK(2) + bar(P[lo][k], voice=2) for k in range(3)])
-                                            for nm, hi, lo in (('S. A.', 'S', 'A'), ('Tenor/Bass', 'T', 'B'))])
+        self.assertTrue(any('leaving out Flute' in warning for warning in info['warnings']), info['warnings'])
+        phrase = PHRASE                                                  # two staves named for two voices each, organ first
+        closed = score([('Organ', flute)] + [(label, [bar(phrase[upper][index]) + BACK(2) + bar(phrase[lower][index], voice=2) for index in range(3)])
+                                            for label, upper, lower in (('S. A.', 'S', 'A'), ('Tenor/Bass', 'T', 'B'))])
         self.assertEqual(self.notes(self.imp(closed)[0]), self.notes(self.imp(self.four_parts())[0]))
 
     def test_a_voice_resting_a_bar(self):
-        rest = score([(n, [bar(b) if not (v == 'A' and i == 1) else N('', 2, rest=True) for i, b in enumerate(PHRASE[v])])
-                      for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])
+        rest = score([(n, [bar(notes) if not (voice == 'A' and i == 1) else N('', 2, rest=True) for i, notes in enumerate(PHRASE[voice])])
+                      for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])
         alto = self.imp(rest)[0]['voices'][1]['body']
         self.assertEqual(alto, 'd2 | r | d \\bar "||"')
-        silent = score([(n, [bar(b) for b in PHRASE[v]] + [N('', 2, rest=True)] + [bar(b) for b in PHRASE[v]])
-                        for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])            # all rest: a phrase's end
+        silent = score([(n, [bar(notes) for notes in PHRASE[voice]] + [N('', 2, rest=True)] + [bar(notes) for notes in PHRASE[voice]])
+                        for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])            # all rest: a phrase's end
         body = self.imp(silent)[0]['voices'][0]['body']
         self.assertEqual([line.count('|') for line in body.split('\n')], [4, 4], body)
 
     def test_phrase_ends(self):
-        two = {v: b + b for v, b in PHRASE.items()}                          # 6 bars: two phrases of 3
-        left = score([(n, [bar(b) + ('<barline location="left"><bar-style>light-light</bar-style></barline>' if i == 3 else '')
-                           for i, b in enumerate(two[v])]) for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])
-        empty = score([(n, [bar(b) for b in two[v][:3]] + [''] + [bar(b) for b in two[v][3:]]) for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])
+        two = {voice: notes + notes for voice, notes in PHRASE.items()}                          # 6 bars: two phrases of 3
+        left = score([(n, [bar(notes) + ('<barline location="left"><bar-style>light-light</bar-style></barline>' if i == 3 else '')
+                           for i, notes in enumerate(two[voice])]) for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])
+        empty = score([(n, [bar(notes) for notes in two[voice][:3]] + [''] + [bar(notes) for notes in two[voice][3:]]) for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])
         for data in (left, empty):                                           # a barline on the left; an empty bar
             body = self.imp(data)[0]['voices'][0]['body']
             self.assertEqual([line.count('|') for line in body.split('\n')], [4, 4], body)     # 3 bars + the end, twice
 
     def test_ties_grace_notes_and_lengths(self):
-        P = dict(PHRASE, S=[['A4:2'], ['D4:1', 'E4:1'], ['F4:2']])
-        data = self.four_parts(P).replace(b'<note><pitch><step>A</step><octave>4</octave>',
+        phrase = dict(PHRASE, S=[['A4:2'], ['D4:1', 'E4:1'], ['F4:2']])
+        data = self.four_parts(phrase).replace(b'<note><pitch><step>A</step><octave>4</octave>',
                                           b'<note><grace/><pitch><step>B</step><octave>4</octave></pitch><voice>1</voice></note>'
                                           b'<note><pitch><step>A</step><octave>4</octave>', 1)
         data = data.replace(b'<note><pitch><step>D</step><octave>4</octave>',                   # and a cue note
@@ -555,11 +555,11 @@ class MusicXMLScores(unittest.TestCase):
                             + BACK(2).encode() + b'<note><pitch><step>D</step><octave>4</octave>', 1)
         parts, info = self.imp(data)
         self.assertTrue(parts['voices'][0]['body'].startswith('a2 | d,4 e |'), parts['voices'][0]['body'])   # left out
-        tied = score([(n, [bar(['A4:2'], tie=(v == 'S')) if i == 0 else bar(b) for i, b in enumerate(PHRASE[v])])
-                      for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])
+        tied = score([(n, [bar(['A4:2'], tie=(voice == 'S')) if i == 0 else bar(notes) for i, notes in enumerate(PHRASE[voice])])
+                      for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])
         self.assertTrue(self.imp(tied)[0]['voices'][0]['body'].startswith('a2~ |'))
-        short = score([(n, [bar(b) if not (v == 'A' and i == 1) else bar(['D4:1']) for i, b in enumerate(PHRASE[v])])
-                       for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])
+        short = score([(n, [bar(notes) if not (voice == 'A' and i == 1) else bar(['D4:1']) for i, notes in enumerate(PHRASE[voice])])
+                       for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])
         self.assertIn("Alto: bar 2 doesn't add up to 2/4", self.imp(short)[1]['warnings'])
 
     def test_what_a_chant_cant_have(self):
@@ -572,9 +572,9 @@ class MusicXMLScores(unittest.TestCase):
                            (score([('S', [bar(['A4:2'])] * 3)]), 'found 1 voice'), (b'', 'not a MusicXML'),
                            (b'<html><body>hi</body></html>', 'not a MusicXML score'), (b'PK\x03\x04junk', 'zip'),
                            (b'<score-timewise/>', 'timewise')):
-            with self.assertRaises(ValueError) as e:
+            with self.assertRaises(ValueError) as raised:
                 musicxml.to_parts(data)
-            self.assertIn(says, str(e.exception))
+            self.assertIn(says, str(raised.exception))
 
     def test_encodings_and_wrappers(self):
         import io, zipfile
@@ -585,20 +585,20 @@ class MusicXMLScores(unittest.TestCase):
         fancy = fancy.replace(b'<score-partwise>', b'<score-partwise xmlns="http://www.musicxml.org/ns" version="4.0">')
         self.assertEqual(self.imp(fancy.decode().encode('utf-16'))[0], ref)
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w') as z:                                 # an .mxl without its container file
-            z.writestr('score.musicxml', plain)
+        with zipfile.ZipFile(buf, 'w') as archive:                                 # an .mxl without its container file
+            archive.writestr('score.musicxml', plain)
         self.assertEqual(self.imp(buf.getvalue())[0], ref)
 
     def test_a_zip_bomb_is_refused(self):
         import io, zipfile, musicxml
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:      # 1 MB that would expand to 1 GB
-            with z.open('score.xml', 'w') as f:
+        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as archive:      # 1 MB that would expand to 1 GB
+            with archive.open('score.xml', 'w') as file:
                 for _ in range(256):
-                    f.write(b'\0' * (4 << 20))
-        with self.assertRaises(ValueError) as e:
+                    file.write(b'\0' * (4 << 20))
+        with self.assertRaises(ValueError) as raised:
             musicxml.to_parts(buf.getvalue())
-        self.assertIn('over 20 MB', str(e.exception))
+        self.assertIn('over 20 MB', str(raised.exception))
 
     def test_xml_attacks_are_refused(self):
         import musicxml
@@ -612,14 +612,14 @@ class MusicXMLScores(unittest.TestCase):
                 musicxml.to_parts(data)
 
     def test_key_and_time(self):
-        parts, info = self.imp(score([(n, [bar(b) for b in PHRASE[v]]) for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')],
+        parts, info = self.imp(score([(n, [bar(notes) for notes in PHRASE[voice]]) for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')],
                                      fifths=-1, mode='minor'))
         self.assertEqual(parts['key'], {'tonic': 'd', 'mode': 'minor'})
-        changed = score([(n, [bar(b) if i != 1 else '<attributes><key><fifths>2</fifths></key><time><beats>3</beats>'
-                              '<beat-type>4</beat-type></time></attributes>' + bar(b) for i, b in enumerate(PHRASE[v])])
-                         for n, v in zip(('S', 'A', 'T', 'B'), 'SATB')])
-        w = self.imp(changed)[1]['warnings']
-        self.assertTrue(any('key changes' in x for x in w) and any('time changes' in x for x in w), w)
+        changed = score([(n, [bar(notes) if i != 1 else '<attributes><key><fifths>2</fifths></key><time><beats>3</beats>'
+                              '<beat-type>4</beat-type></time></attributes>' + bar(notes) for i, notes in enumerate(PHRASE[voice])])
+                         for n, voice in zip(('S', 'A', 'T', 'B'), 'SATB')])
+        warnings = self.imp(changed)[1]['warnings']
+        self.assertTrue(any('key changes' in x for x in warnings) and any('time changes' in x for x in warnings), warnings)
 
 
 class Service(unittest.TestCase):
@@ -640,22 +640,22 @@ class Library(unittest.TestCase):
     def setUp(self):
         import library
         self.L, self.d = library, tempfile.mkdtemp()
-        self.rows = lambda *r: [{c: '' for c in library.COLUMNS} | x for x in r]
+        self.rows = lambda *rows: [{column: '' for column in library.COLUMNS} | x for x in rows]
 
     def tearDown(self):
         subprocess.run(['rm', '-rf', self.d])
 
     def test_names_of_pdfs(self):
-        p = self.L.parse_name
-        self.assertEqual(p('Fauré-Op_048-Requiem.pdf'), {'Composer': 'Fauré', 'Title': 'Requiem', 'Catalog no.': 'Op. 48'})
-        self.assertEqual(p('Monteverdi-SV_259-Beatus_vir.pdf')['Catalog no.'], 'SV 259')
-        self.assertEqual(p('a scan.pdf'), {'Composer': '', 'Title': 'a scan', 'Catalog no.': ''})   # no pattern: title only
-        self.assertEqual(p('Requiem (Faure).pdf', '{title} ({composer})')['Composer'], 'Faure')
-        self.assertEqual(p('Gruber-Silent_Night-arr_Paulus.pdf'), {'Composer': 'Gruber, arr. Paulus', 'Title': 'Silent Night', 'Catalog no.': ''})
+        parse = self.L.parse_name
+        self.assertEqual(parse('Fauré-Op_048-Requiem.pdf'), {'Composer': 'Fauré', 'Title': 'Requiem', 'Catalog no.': 'Op. 48'})
+        self.assertEqual(parse('Monteverdi-SV_259-Beatus_vir.pdf')['Catalog no.'], 'SV 259')
+        self.assertEqual(parse('a scan.pdf'), {'Composer': '', 'Title': 'a scan', 'Catalog no.': ''})   # no pattern: title only
+        self.assertEqual(parse('Requiem (Faure).pdf', '{title} ({composer})')['Composer'], 'Faure')
+        self.assertEqual(parse('Gruber-Silent_Night-arr_Paulus.pdf'), {'Composer': 'Gruber, arr. Paulus', 'Title': 'Silent Night', 'Catalog no.': ''})
         rows = self.rows({'Title': 'Silent Night', 'Composer': 'Stephen Paulus (1949-2014)'}, {'Title': 'Silent Night', 'Composer': 'Clarkson'},
                          {'Title': 'Adagio for Strings', 'Composer': 'Samuel Barber (arr. Nigel Potts)'})
-        for f in ('Gruber-Silent_Night-arr_Paulus.pdf', 'Gruber-Silent_Night-arr_Clarkson.pdf', 'Barber-Adagio_for_Strings-arr_Potts.pdf'):
-            open(os.path.join(self.d, f), 'wb').write(b'%PDF')
+        for name in ('Gruber-Silent_Night-arr_Paulus.pdf', 'Gruber-Silent_Night-arr_Clarkson.pdf', 'Barber-Adagio_for_Strings-arr_Potts.pdf'):
+            open(os.path.join(self.d, name), 'wb').write(b'%PDF')
         self.assertEqual(sorted(self.L.pdfs(rows, {'score folders': self.d}).values()),     # the arranger's Silent Night
                          ['Barber-Adagio_for_Strings-arr_Potts.pdf', 'Gruber-Silent_Night-arr_Clarkson.pdf', 'Gruber-Silent_Night-arr_Paulus.pdf'])
         self.assertEqual(self.L.pdfs(rows, {'score folders': self.d})['Silent Night - Stephen Paulus (1949-2014)'], 'Gruber-Silent_Night-arr_Paulus.pdf')
@@ -664,9 +664,9 @@ class Library(unittest.TestCase):
         rows = self.rows({'Title': 'Ave verum corpus', 'Composer': 'William Byrd'})
         self.assertIsNone(self.L.find(rows, 'Ave verum corpus - W. A. Mozart (1756-1791)'))
         self.assertIs(self.L.find(rows, 'Ave verum corpus - Byrd'), rows[0])
-        rows, r, new = self.L.add({'Title': 'Ave verum corpus', 'Composer': 'Byrd', 'Copies': '24'}, rows)
+        rows, saved, new = self.L.add({'Title': 'Ave verum corpus', 'Composer': 'Byrd', 'Copies': '24'}, rows)
         self.assertFalse(new)
-        self.assertEqual((len(rows), r['Copies'], r['Composer']), (1, '24', 'William Byrd'))   # filled in, not doubled
+        self.assertEqual((len(rows), saved['Copies'], saved['Composer']), (1, '24', 'William Byrd'))   # filled in, not doubled
         for bad in ({'Title': ''}, {'Title': 'X', 'Season': 'summer'}, {'Title': 'X', 'Format': 'Vinyl'}):
             with self.assertRaises(ValueError):
                 self.L.add(bad, rows)
@@ -687,42 +687,42 @@ class Library(unittest.TestCase):
         rows, n = self.L.from_record([], rep)
         self.assertEqual((n, [r['Voicing'] for r in rows]), (2, ['', 'organ']))     # organ pieces done before: organ
         os.makedirs(os.path.join(self.d, 'Sacred')), os.makedirs(os.path.join(self.d, 'Organ'))
-        for f in ('Sacred/Byrd-Vigilate.pdf', 'Organ/Bach-BWV_0543-Prelude_and_Fugue_in_A_minor.pdf', 'Organ/Brahms-Op_122-Elf_Chorvorspiele.pdf'):
-            open(os.path.join(self.d, f), 'wb').write(b'%PDF')
-        s = {'score folders': self.d + '/Sacred', 'organ folders': self.d + '/Organ'}
-        self.assertEqual(len(self.L.score_folders(s)), 2)
-        new = {x['File']: x['Voicing'] for x in self.L.scan(rows, s)['new']}
+        for name in ('Sacred/Byrd-Vigilate.pdf', 'Organ/Bach-BWV_0543-Prelude_and_Fugue_in_A_minor.pdf', 'Organ/Brahms-Op_122-Elf_Chorvorspiele.pdf'):
+            open(os.path.join(self.d, name), 'wb').write(b'%PDF')
+        config = {'score folders': self.d + '/Sacred', 'organ folders': self.d + '/Organ'}
+        self.assertEqual(len(self.L.score_folders(config)), 2)
+        new = {x['File']: x['Voicing'] for x in self.L.scan(rows, config)['new']}
         self.assertEqual(new, {'Byrd-Vigilate.pdf': '', 'Bach-BWV_0543-Prelude_and_Fugue_in_A_minor.pdf': 'organ',
                                'Brahms-Op_122-Elf_Chorvorspiele.pdf': 'organ'})
         rows += self.rows({'Title': 'Schmücke dich, o liebe Seele, Op. 122, No. 5', 'Composer': 'Johannes Brahms'},
                           {'Title': 'Prelude in E minor, BWV 555/1', 'Composer': 'J. S. Bach'})          # no PDF of 555
-        got = self.L.pdfs(rows, s)                       # a piece finds the PDF of the work (or book) it's from
+        got = self.L.pdfs(rows, config)                       # a piece finds the PDF of the work (or book) it's from
         self.assertEqual(got.get('Fugue in A minor, BWV 543/2 - J. S. Bach (1685-1750)'), 'Bach-BWV_0543-Prelude_and_Fugue_in_A_minor.pdf')
         self.assertEqual(got.get('Schmücke dich, o liebe Seele, Op. 122, No. 5 - Johannes Brahms'), 'Brahms-Op_122-Elf_Chorvorspiele.pdf')
         self.assertNotIn('Prelude in E minor, BWV 555/1 - J. S. Bach', got)
-        r = self.L.clean({'Title': 'Fugue in G minor', 'Composer': 'Bach', 'Voicing': 'organ'})        # added in the planner
-        self.assertEqual(self.L.place_pdf(r, b'%PDF', s), 'Bach-Fugue_in_G_minor.pdf')
+        row = self.L.clean({'Title': 'Fugue in G minor', 'Composer': 'Bach', 'Voicing': 'organ'})        # added in the planner
+        self.assertEqual(self.L.place_pdf(row, b'%PDF', config), 'Bach-Fugue_in_G_minor.pdf')
         self.assertTrue(os.path.exists(os.path.join(self.d, 'Organ', 'Bach-Fugue_in_G_minor.pdf')))
-        r = self.L.clean({'Title': 'Ave verum', 'Composer': 'Byrd', 'Voicing': 'SATB, organ'})
-        self.L.place_pdf(r, b'%PDF', s)
+        row = self.L.clean({'Title': 'Ave verum', 'Composer': 'Byrd', 'Voicing': 'SATB, organ'})
+        self.L.place_pdf(row, b'%PDF', config)
         self.assertTrue(os.path.exists(os.path.join(self.d, 'Sacred', 'Byrd-Ave_verum.pdf')))
 
     def test_a_plugin_adds_to_the_library(self):
         from unittest import mock
         import plugins, types
         lib = os.path.join(self.d, 'Library'); os.makedirs(lib)
-        for f in ('Bach-BWV_0645-Wachet_auf.pdf', 'New-Piece.pdf'):
-            open(os.path.join(lib, f), 'wb').write(b'%PDF')
+        for name in ('Bach-BWV_0645-Wachet_auf.pdf', 'New-Piece.pdf'):
+            open(os.path.join(lib, name), 'wb').write(b'%PDF')
         def library(rows):                               # a music library kept some other way
-            for r in rows:
-                r['Season'] = 'holy_week'
+            for row in rows:
+                row['Season'] = 'holy_week'
             return rows + self.rows({'Title': 'Wachet auf', 'Composer': 'Bach', 'File': 'Bach-BWV_0645-Wachet_auf.pdf', 'Voicing': 'organ', 'From': 'tags'})
         mine = types.SimpleNamespace(library=library, library_files=lambda: ['Library/Bach-BWV_0645-Wachet_auf.pdf'])
         broken = types.SimpleNamespace(library=lambda rows: 1 / 0)
         rows = self.rows({'Title': 'Ave verum corpus', 'Composer': 'Byrd', 'Season': 'lent'})
         with mock.patch.object(plugins, 'modules', return_value={'mine': mine, 'broken': broken}):
             got = self.L.shown(rows)
-            self.assertEqual([(r['Title'], r['Season']) for r in got], [('Ave verum corpus', 'holy_week'), ('Wachet auf', '')])
+            self.assertEqual([(row['Title'], row['Season']) for row in got], [('Ave verum corpus', 'holy_week'), ('Wachet auf', '')])
             self.assertEqual(rows[0]['Season'], 'lent')                   # the catalog itself is left alone
             self.assertEqual([x['File'] for x in self.L.scan(rows, {'score folders': lib})['new']], ['New-Piece.pdf'])
         with mock.patch.object(plugins, 'modules', return_value={}):
@@ -736,7 +736,7 @@ class Library(unittest.TestCase):
             self.assertFalse(service.placeholder('Snow - Elgar'))
             rep = {'organ': [['SNOW DAY', ['2025-02-09']], ['Toccata - Widor', ['2025-03-02']]]}
             rows, n = self.L.from_record([], rep)
-            self.assertEqual([r['Title'] for r in rows], ['Toccata'])
+            self.assertEqual([row['Title'] for row in rows], ['Toccata'])
         with mock.patch.dict(lectionary.PARISH, {'not music': ''}):
             self.assertFalse(service.placeholder('SNOW DAY'))       # only where the parish says so
 
@@ -748,8 +748,8 @@ class Library(unittest.TestCase):
 
     def test_pdfs_found_for_pieces(self):
         os.makedirs(os.path.join(self.d, 'Advent'))
-        for f in ('Advent/Tallis-Audivi_vocem.pdf', 'Thomson_R-My_Shepherd_Will_Supply_My_Need.pdf', 'Byrd-Ave_verum.pdf'):
-            open(os.path.join(self.d, f), 'wb').write(b'%PDF')
+        for name in ('Advent/Tallis-Audivi_vocem.pdf', 'Thomson_R-My_Shepherd_Will_Supply_My_Need.pdf', 'Byrd-Ave_verum.pdf'):
+            open(os.path.join(self.d, name), 'wb').write(b'%PDF')
         rows = self.rows({'Title': 'Audivi vocem de caelo', 'Composer': 'Thomas Tallis', 'Years': 'c. 1505-1585'},
                          {'Title': 'My Shepherd will supply my need', 'Composer': 'Virgil Thomson'},
                          {'Title': 'Ave verum corpus', 'Composer': 'W. A. Mozart'},          # Byrd's isn't Mozart's
@@ -760,24 +760,24 @@ class Library(unittest.TestCase):
         self.assertEqual(self.L.pdfs(rows, {}), {})
 
     def test_any_folders(self):
-        for f in ('Lent/Farrant-Hide_not_thou_thy_face.pdf', 'Byrd-Vigilate.pdf', 'Hymns/x.pdf', 'General/Tallis-If_ye_love_me.pdf'):
-            os.makedirs(os.path.dirname(os.path.join(self.d, f)), exist_ok=True)
-            open(os.path.join(self.d, f), 'wb').write(b'%PDF-1.4')
-        s = {'score folders': self.d, 'skip folders': 'Hymns', 'folder seasons': 'Lent = lent, General = any'}
+        for name in ('Lent/Farrant-Hide_not_thou_thy_face.pdf', 'Byrd-Vigilate.pdf', 'Hymns/x.pdf', 'General/Tallis-If_ye_love_me.pdf'):
+            os.makedirs(os.path.dirname(os.path.join(self.d, name)), exist_ok=True)
+            open(os.path.join(self.d, name), 'wb').write(b'%PDF-1.4')
+        config = {'score folders': self.d, 'skip folders': 'Hymns', 'folder seasons': 'Lent = lent, General = any'}
         rows = self.rows({'Title': 'If ye love me', 'Composer': 'Tallis', 'File': 'Tallis-If_ye_love_me.pdf'},
                          {'Title': 'Gone', 'File': 'Gone.pdf'})
-        r = self.L.scan(rows, s)
-        self.assertEqual(sorted(x['File'] for x in r['new']), ['Byrd-Vigilate.pdf', 'Lent/Farrant-Hide_not_thou_thy_face.pdf'])
-        self.assertEqual([x['Season'] for x in r['new'] if x['Composer'] == 'Farrant'], ['lent'])
-        self.assertEqual(r['moved'], [['Tallis-If_ye_love_me.pdf', 'General/Tallis-If_ye_love_me.pdf']])
-        self.assertEqual(r['missing'], ['Gone.pdf'])
+        result = self.L.scan(rows, config)
+        self.assertEqual(sorted(x['File'] for x in result['new']), ['Byrd-Vigilate.pdf', 'Lent/Farrant-Hide_not_thou_thy_face.pdf'])
+        self.assertEqual([x['Season'] for x in result['new'] if x['Composer'] == 'Farrant'], ['lent'])
+        self.assertEqual(result['moved'], [['Tallis-If_ye_love_me.pdf', 'General/Tallis-If_ye_love_me.pdf']])
+        self.assertEqual(result['missing'], ['Gone.pdf'])
         rows.append(self.rows({'Title': 'Vigilate', 'Composer': 'William Byrd', 'Format': 'Octavo'})[0])
-        self.assertEqual([x.get('Matches') for x in self.L.scan(rows, s)['new'] if x['Title'] == 'Vigilate'],
+        self.assertEqual([x.get('Matches') for x in self.L.scan(rows, config)['new'] if x['Title'] == 'Vigilate'],
                          ['Vigilate - William Byrd'])                    # the octavos' piece gets its PDF
         self.assertIsNone(self.L.score_path('../' + os.path.basename(self.d) + '/Byrd-Vigilate.pdf', {'score folders': self.d + '/Lent'}))
-        self.assertTrue(self.L.score_path('Byrd-Vigilate.pdf', s))
+        self.assertTrue(self.L.score_path('Byrd-Vigilate.pdf', config))
         open(os.path.join(self.d, 'run.bat'), 'w').write('echo')          # Open score opens PDFs, nothing else
-        self.assertIsNone(self.L.score_path('run.bat', s))
+        self.assertIsNone(self.L.score_path('run.bat', config))
         self.assertEqual(self.L.scan(rows, {})['new'], [])                 # no score folders: nothing to look at
         other = {'score folders': '/no/such/computer; ' + self.d}               # each computer uses the folder it has
         self.assertEqual(self.L.score_folders(other), [self.d])
@@ -794,24 +794,24 @@ class Library(unittest.TestCase):
 
     def test_adding_a_pdf(self):
         os.makedirs(os.path.join(self.d, 'Easter'))
-        s = {'score folders': self.d, 'folder seasons': 'Easter = easter', 'file new pdfs': '{season}/{composer}-{catalog}-{title}.pdf'}
-        r = self.L.clean({'Title': 'Rise up my love', 'Composer': 'Healey Willan', 'Season': 'easter'})
-        self.assertEqual(self.L.place_pdf(r, b'%PDF-1.4', s), 'Easter/Healey_Willan-Rise_up_my_love.pdf')
-        r = self.L.clean({'Title': 'Vigilate', 'Composer': 'Byrd', 'Season': 'advent'})   # no Advent folder: the top
-        self.assertEqual(self.L.place_pdf(r, b'%PDF-1.4', s), 'Byrd-Vigilate.pdf')
-        for data, row in ((b'not a pdf', r), (b'%PDF', r)):                # not a PDF; one already there
+        config = {'score folders': self.d, 'folder seasons': 'Easter = easter', 'file new pdfs': '{season}/{composer}-{catalog}-{title}.pdf'}
+        cleaned = self.L.clean({'Title': 'Rise up my love', 'Composer': 'Healey Willan', 'Season': 'easter'})
+        self.assertEqual(self.L.place_pdf(cleaned, b'%PDF-1.4', config), 'Easter/Healey_Willan-Rise_up_my_love.pdf')
+        cleaned = self.L.clean({'Title': 'Vigilate', 'Composer': 'Byrd', 'Season': 'advent'})   # no Advent folder: the top
+        self.assertEqual(self.L.place_pdf(cleaned, b'%PDF-1.4', config), 'Byrd-Vigilate.pdf')
+        for data, row in ((b'not a pdf', cleaned), (b'%PDF', cleaned)):                # not a PDF; one already there
             with self.assertRaises(ValueError):
-                self.L.place_pdf(row, data, s)
-        self.assertNotIn('/', self.L.place_pdf(self.L.clean({'Title': '../../x', 'Composer': 'a/b'}), b'%PDF', s))
+                self.L.place_pdf(row, data, config)
+        self.assertNotIn('/', self.L.place_pdf(self.L.clean({'Title': '../../x', 'Composer': 'a/b'}), b'%PDF', config))
 
     def test_a_pdf_for_a_piece_already_in_the_library(self):
         """Add its PDF, under a piece added (or done here) before without one: the row gets its File."""
         from unittest import mock
         import serve, base64
         rows = self.rows({'Title': 'Vigilate', 'Composer': 'William Byrd', 'Years': '1543-1623', 'Season': 'advent'})
-        s, saved = {'score folders': self.d, 'file new pdfs': '{composer}-{catalog}-{title}.pdf'}, []
-        with mock.patch.object(self.L, 'settings', return_value=s), mock.patch.object(self.L, 'read', return_value=rows), \
-                mock.patch.object(serve, '_save_library', lambda r, m: saved.append(m)):
+        config, saved = {'score folders': self.d, 'file new pdfs': '{composer}-{catalog}-{title}.pdf'}, []
+        with mock.patch.object(self.L, 'settings', return_value=config), mock.patch.object(self.L, 'read', return_value=rows), \
+                mock.patch.object(serve, '_save_library', lambda rows, moves: saved.append(moves)):
             j = serve.api_library_add({'row': {'Title': 'Vigilate', 'Composer': 'William Byrd', 'Years': '1543-1623'},
                                        'pdf': base64.b64encode(b'%PDF-1.4').decode()})
             self.assertEqual((j['new'], j['row']['File'], j['row']['Season']), (False, 'William_Byrd-Vigilate.pdf', 'advent'))
@@ -836,12 +836,12 @@ class Library(unittest.TestCase):
         self.assertFalse(self.L.is_organ({'Title': 'Voluntary', 'Voicing': 'SATB'}))     # the voicing wins over the title
         self.assertFalse(self.L.is_organ({'Voicing': 'organ', 'Used as': 'choir'}))     # and Used as over both
         rows = self.L.rows_for_page([{'Title': 'Toccata', 'Composer': 'Widor'}, {'Title': 'Ave verum', 'Used as': 'both'}])
-        self.assertEqual([r['_for'] for r in rows], ['organ', 'both'])
+        self.assertEqual([row['_for'] for row in rows], ['organ', 'both'])
 
     def test_canticles_and_responses_go_to_their_slots(self):
         """The Magnificat and Nunc dimittis slots once suggested no library settings (issue 61): a setting is known by
         its title or Used as, and a setting of both is named for each canticle in its own slot."""
-        L = self.L
+        lib = self.L
         cases = {
             'Magnificat and Nunc dimittis in B flat': {'magnificat': 'Magnificat in B flat', 'nunc dimittis': 'Nunc dimittis in B flat'},
             'Magnificat and Nunc dimittis Collegium Regale': {'magnificat': 'Magnificat (Collegium Regale)',
@@ -858,27 +858,27 @@ class Library(unittest.TestCase):
             'Ave verum corpus': {},
         }
         for title, slots in cases.items():
-            self.assertEqual(L.slot_titles({'Title': title, 'Voicing': 'SATB'}), slots, title)
-        self.assertEqual(L.used_for({'Title': 'Magnificat VI. Toni, 1. Versus', 'Voicing': 'organ'}), 'organ')   # organ versets
-        self.assertEqual(L.used_for({'Title': 'Magnificat in D major', 'Used as': 'choir'}), 'choir')            # Used as wins
-        self.assertEqual(L.slot_titles({'Title': 'Short Service', 'Used as': 'canticle'}),
+            self.assertEqual(lib.slot_titles({'Title': title, 'Voicing': 'SATB'}), slots, title)
+        self.assertEqual(lib.used_for({'Title': 'Magnificat VI. Toni, 1. Versus', 'Voicing': 'organ'}), 'organ')   # organ versets
+        self.assertEqual(lib.used_for({'Title': 'Magnificat in D major', 'Used as': 'choir'}), 'choir')            # Used as wins
+        self.assertEqual(lib.slot_titles({'Title': 'Short Service', 'Used as': 'canticle'}),
                          {'magnificat': 'Magnificat (Short Service)', 'nunc dimittis': 'Nunc dimittis (Short Service)'})
-        self.assertEqual(L.clean({'Title': 'x', 'Used as': 'Canticle'})['Used as'], 'canticle')
-        rows = L.rows_for_page([{'Title': 'Magnificat in G', 'Composer': 'Wood'}, {'Title': 'Vigilate', 'Composer': 'Byrd'}])
-        self.assertEqual([(r['_for'], r.get('_slots')) for r in rows], [('canticle', {'magnificat': 'Magnificat in G'}), ('choir', None)])
-        self.assertIn('slots', L.page_data())
+        self.assertEqual(lib.clean({'Title': 'x', 'Used as': 'Canticle'})['Used as'], 'canticle')
+        rows = lib.rows_for_page([{'Title': 'Magnificat in G', 'Composer': 'Wood'}, {'Title': 'Vigilate', 'Composer': 'Byrd'}])
+        self.assertEqual([(row['_for'], row.get('_slots')) for row in rows], [('canticle', {'magnificat': 'Magnificat in G'}), ('choir', None)])
+        self.assertIn('slots', lib.page_data())
 
     def test_a_pdf_isnt_left_behind_when_the_catalog_cant_be_written(self):
         from unittest import mock
         import serve, base64
-        s = {'score folders': self.d, 'file new pdfs': '{composer}-{title}.pdf'}
+        config = {'score folders': self.d, 'file new pdfs': '{composer}-{title}.pdf'}
         def fail(rows, message):
             raise OSError('disk full')
-        with mock.patch.object(self.L, 'settings', return_value=s), mock.patch.object(self.L, 'read', return_value=[]), \
+        with mock.patch.object(self.L, 'settings', return_value=config), mock.patch.object(self.L, 'read', return_value=[]), \
                 mock.patch.object(serve, '_save_library', fail):
             with self.assertRaises(OSError):
                 serve.api_library_add({'row': {'Title': 'Vigilate', 'Composer': 'Byrd'}, 'pdf': base64.b64encode(b'%PDF').decode()})
-        self.assertEqual([f for f in os.listdir(self.d) if f.endswith('.pdf')], [])
+        self.assertEqual([name for name in os.listdir(self.d) if name.endswith('.pdf')], [])
 
     def test_library_writes_take_turns(self):
         """Two saves at once could each read the catalog before the other wrote it, and one would be lost."""
@@ -891,10 +891,10 @@ class Library(unittest.TestCase):
             inside[0] -= 1
         locked = serve._one_at_a_time(slow)
         threads = [threading.Thread(target=locked, args=({},)) for _ in range(4)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
         self.assertEqual(most[0], 1)
         self.assertIs(serve.ROUTES['/api/library/save'].__doc__, serve.api_library_save.__doc__)
 
@@ -912,8 +912,8 @@ class Library(unittest.TestCase):
         import serve
         cat, saved = os.path.join(self.d, 'catalog.csv'), []
         with mock.patch.object(self.L, 'catalog_file', return_value=cat), mock.patch.object(self.L, 'settings', return_value={}), \
-                mock.patch.object(self.L, 'plugin_save', return_value=None), mock.patch.object(self.L, 'shown', side_effect=lambda r: r), \
-                mock.patch.object(serve, 'rebuild_later', lambda *a: None):
+                mock.patch.object(self.L, 'plugin_save', return_value=None), mock.patch.object(self.L, 'shown', side_effect=lambda rows: rows), \
+                mock.patch.object(serve, 'rebuild_later', lambda *args: None):
             j = serve.api_library_save({'row': {'Title': 'Wachet auf, ruft uns die Stimme a 2', 'Composer': 'Michael Praetorius',
                                                 'Season': 'pentecost', 'Voicing': 'organ'}, 'record': 'Wachet auf - Praetorius'})
             self.assertEqual((j['new'], j['row']['ID']), (True, 'L0001'))
@@ -940,24 +940,24 @@ class Library(unittest.TestCase):
             got.append((row['ID'], pdf))
             return dict(row, ID='P0567', File='Library/Byrd-Vigilate.pdf', Format='PDF'), ['check: all fine']
         with mock.patch.object(self.L, 'catalog_file', return_value=cat), mock.patch.object(self.L, 'settings', return_value={}), \
-                mock.patch.object(self.L, 'plugin_save', side_effect=keep), mock.patch.object(self.L, 'shown', side_effect=lambda r: r), \
-                mock.patch.object(serve, 'rebuild_later', lambda *a: None):
+                mock.patch.object(self.L, 'plugin_save', side_effect=keep), mock.patch.object(self.L, 'shown', side_effect=lambda rows: rows), \
+                mock.patch.object(serve, 'rebuild_later', lambda *args: None):
             j = serve.api_library_save({'row': dict(self.L.read(cat)[0]), 'pdf': base64.b64encode(b'%PDF').decode()})
         self.assertEqual(got, [('L0001', b'%PDF')])
         self.assertEqual((j['row']['ID'], j['row']['File'], j['row']['Copies'], j['said']), ('P0567', 'Library/Byrd-Vigilate.pdf', '20', ['check: all fine']))
-        self.assertEqual([r['ID'] for r in self.L.read(cat)], ['P0567'])
+        self.assertEqual([kept_row['ID'] for kept_row in self.L.read(cat)], ['P0567'])
         self.assertEqual(self.L.links(os.path.join(self.d, 'links.csv')), {'Vigilate - Byrd (1543-1623)': 'P0567'})
 
     def test_settings_and_round_trip(self):
         import library
         open(os.path.join(self.d, 'library.txt'), 'w').write('# a comment\nscore folders: C:\\Music\\Sacred; D:/More   # two\n')
         self.assertEqual(library._settings_file(os.path.join(self.d, 'library.txt'), {})['score folders'], 'C:\\Music\\Sacred; D:/More')
-        f = os.path.join(self.d, 'catalog.csv')
+        path = os.path.join(self.d, 'catalog.csv')
         rows = self.rows({'Title': 'Requiem', 'Composer': 'Fauré', 'Format': 'PDF', 'Mine': 'kept'})
-        library.write(rows, f)
-        back = library.read(f)
+        library.write(rows, path)
+        back = library.read(path)
         self.assertEqual((back[0]['Composer'], back[0]['Mine']), ('Fauré', 'kept'))   # accents, and columns of your own
-        library.write(back, f)
+        library.write(back, path)
         self.assertEqual(len(os.listdir(os.path.join(self.d, 'backups'))), 1)          # not in git: a copy is kept
 
 
@@ -965,9 +965,9 @@ class Library(unittest.TestCase):
 class Keystore(unittest.TestCase):
     def test_a_secret_under_the_old_name_is_moved(self):
         import keystore
-        d = tempfile.mkdtemp()
+        folder = tempfile.mkdtemp()
         saved = keystore.DIR, keystore.OLD_DIR, keystore._keyring
-        keystore.DIR, keystore.OLD_DIR, keystore._keyring = os.path.join(d, 'new'), os.path.join(d, 'old'), lambda: None
+        keystore.DIR, keystore.OLD_DIR, keystore._keyring = os.path.join(folder, 'new'), os.path.join(folder, 'old'), lambda: None
         try:
             os.makedirs(keystore.OLD_DIR)
             open(os.path.join(keystore.OLD_DIR, 'gmail.json'), 'w').write('{"music@example.org": "app password"}')
@@ -978,39 +978,39 @@ class Keystore(unittest.TestCase):
             self.assertIsNone(keystore.get('precentor-gmail', 'music@example.org'))  # forgotten, not brought back
         finally:
             keystore.DIR, keystore.OLD_DIR, keystore._keyring = saved
-            subprocess.run(['rm', '-rf', d])
+            subprocess.run(['rm', '-rf', folder])
 
 class Setup(unittest.TestCase):
     def test_settings(self):
         import setup
-        t = setup.settings_text(paths.read(os.path.join(setup.TEMPLATE, 'parish.txt')), "St. Mary's, Anytown", '1',
+        text = setup.settings_text(paths.read(os.path.join(setup.TEMPLATE, 'parish.txt')), "St. Mary's, Anytown", '1',
                                 'st_mary_the_virgin', 'leave out')
-        self.assertIn("name:          St. Mary's, Anytown", t)
-        self.assertRegex(t, r'(?m)^track:\s+1$')
-        self.assertRegex(t, r"(?m)^patronal:\s+08-15 st_mary_the_virgin Saint Mary the Virgin$")
-        self.assertRegex(t, r'(?m)^optional_verses: leave out$')
-        self.assertIn('# season_colors:', t)                       # the template's comments are kept
+        self.assertIn("name:          St. Mary's, Anytown", text)
+        self.assertRegex(text, r'(?m)^track:\s+1$')
+        self.assertRegex(text, r"(?m)^patronal:\s+08-15 st_mary_the_virgin Saint Mary the Virgin$")
+        self.assertRegex(text, r'(?m)^optional_verses: leave out$')
+        self.assertIn('# season_colors:', text)                       # the template's comments are kept
         for bad in (('', '2', ''), ('X', '3', ''), ('X', '2', 'st_nobody')):
             with self.assertRaises(ValueError):
-                setup.settings_text(t, *bad)
+                setup.settings_text(text, *bad)
 
     def test_every_feast_has_its_psalm(self):
         import csv, setup
-        with open(os.path.join(ROOT, 'reference', 'rcl_psalms.csv'), encoding='utf-8') as fh:
-            keys = {r['day'] for r in csv.DictReader(fh)}
-        self.assertEqual([k for _, k, _ in setup.FEASTS if k not in keys], [])
+        with open(os.path.join(ROOT, 'reference', 'rcl_psalms.csv'), encoding='utf-8') as file:
+            keys = {row['day'] for row in csv.DictReader(file)}
+        self.assertEqual([key for _, key, _ in setup.FEASTS if key not in keys], [])
 
     def test_the_folder(self):
         import setup
-        d = os.path.join(tempfile.mkdtemp(), 'parish')
+        folder = os.path.join(tempfile.mkdtemp(), 'parish')
         try:
-            setup.make_parish('St. Test', target=d)
-            self.assertTrue(os.path.isdir(os.path.join(d, '.git')))
-            self.assertEqual([f for f in os.listdir(os.path.join(d, 'sundays')) if f.endswith('.txt')], [])
+            setup.make_parish('St. Test', target=folder)
+            self.assertTrue(os.path.isdir(os.path.join(folder, '.git')))
+            self.assertEqual([name for name in os.listdir(os.path.join(folder, 'sundays')) if name.endswith('.txt')], [])
             with self.assertRaises(ValueError):
-                setup.make_parish('St. Test', target=d)            # never over an existing folder
+                setup.make_parish('St. Test', target=folder)            # never over an existing folder
         finally:
-            subprocess.run(['rm', '-rf', os.path.dirname(d)])
+            subprocess.run(['rm', '-rf', os.path.dirname(folder)])
 
 
 class Page(unittest.TestCase):
@@ -1032,9 +1032,9 @@ class Server(unittest.TestCase):
         import build
         from unittest import mock
         home = tempfile.mkdtemp()
-        for v in ('2.24.4', '2.26.0'):
-            os.makedirs(os.path.join(home, 'Downloads', f'lilypond-{v}', 'bin'))
-            open(os.path.join(home, 'Downloads', f'lilypond-{v}', 'bin', 'lilypond.exe'), 'w').close()
+        for version in ('2.24.4', '2.26.0'):
+            os.makedirs(os.path.join(home, 'Downloads', f'lilypond-{version}', 'bin'))
+            open(os.path.join(home, 'Downloads', f'lilypond-{version}', 'bin', 'lilypond.exe'), 'w').close()
         with mock.patch.dict(os.environ, {'HOME': home, 'USERPROFILE': home}):
             self.assertEqual(build.installed_lilyponds()[0],
                              os.path.join(home, 'Downloads', 'lilypond-2.26.0', 'bin', 'lilypond.exe'))   # the newest
@@ -1042,9 +1042,9 @@ class Server(unittest.TestCase):
     def test_the_emailed_pictures_are_cut_to_the_ink(self):
         import build
         from PIL import Image
-        im = Image.new('RGB', (400, 100), 'white')
-        im.paste((0, 0, 0), (150, 20, 380, 80))                          # text set in from the left, as LilyPond leaves it
-        self.assertEqual(build.trim(im).size, (230, 60))
+        image = Image.new('RGB', (400, 100), 'white')
+        image.paste((0, 0, 0), (150, 20, 380, 80))                          # text set in from the left, as LilyPond leaves it
+        self.assertEqual(build.trim(image).size, (230, 60))
         self.assertEqual(build.trim(Image.new('RGB', (10, 10), 'white')).size, (10, 10))
 
     def test_a_sync_that_brings_new_tools_restarts_the_launcher(self):
@@ -1064,8 +1064,8 @@ class Server(unittest.TestCase):
         httpd = http.server.ThreadingHTTPServer(('127.0.0.1', 0), serve.Handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
-            with urllib.request.urlopen(f'http://127.0.0.1:{httpd.server_port}/style/psalm-style.ily') as r:
-                self.assertEqual(r.headers['Cache-Control'], 'no-cache')
+            with urllib.request.urlopen(f'http://127.0.0.1:{httpd.server_port}/style/psalm-style.ily') as response:
+                self.assertEqual(response.headers['Cache-Control'], 'no-cache')
                 self.assertTrue(os.path.exists(style))
         finally:
             httpd.shutdown(); httpd.server_close()
@@ -1093,10 +1093,10 @@ class Server(unittest.TestCase):
     def test_a_tool_can_print_a_check_mark_on_windows(self):
         import serve, tempfile
         from unittest import mock
-        d = tempfile.mkdtemp()
-        open(os.path.join(d, 'tick.py'), 'w', encoding='utf-8').write("print('\u2713 fine')\n")
+        folder = tempfile.mkdtemp()
+        open(os.path.join(folder, 'tick.py'), 'w', encoding='utf-8').write("print('\u2713 fine')\n")
         # Windows runs a tool's piped output in its code page (cp1252), which has no check mark
-        with mock.patch.object(serve, 'TOOLS', d), mock.patch.dict(os.environ, {'PYTHONIOENCODING': 'cp1252'}):
+        with mock.patch.object(serve, 'TOOLS', folder), mock.patch.dict(os.environ, {'PYTHONIOENCODING': 'cp1252'}):
             self.assertEqual(serve.run(['tick.py']), (0, '\u2713 fine'))
 
     def test_a_long_startup_step_shows_its_lines_as_they_come(self):
@@ -1104,11 +1104,11 @@ class Server(unittest.TestCase):
         import io, serve, tempfile
         from contextlib import redirect_stdout
         from unittest import mock
-        d = tempfile.mkdtemp()
-        open(os.path.join(d, 'steps.py'), 'w', encoding='utf-8').write(
+        folder = tempfile.mkdtemp()
+        open(os.path.join(folder, 'steps.py'), 'w', encoding='utf-8').write(
             "import sys\nprint('  20 of 40')\nsys.stderr.write('could not draw X\\n')\nprint('\u2713 done')\nsys.exit(2)\n")
         shown = io.StringIO()
-        with mock.patch.object(serve, 'TOOLS', d), redirect_stdout(shown):
+        with mock.patch.object(serve, 'TOOLS', folder), redirect_stdout(shown):
             code, out = serve.run(['steps.py'], show=True)
         self.assertEqual(code, 2)
         self.assertEqual(out, '20 of 40\ncould not draw X\n\u2713 done')     # still returned, as without show
@@ -1117,14 +1117,14 @@ class Server(unittest.TestCase):
 
     def test_only_missing_or_older_chant_pictures_are_drawn(self):
         import browser
-        d = tempfile.mkdtemp()
+        folder = tempfile.mkdtemp()
         saved = browser.SITE
         try:
-            browser.SITE = d
-            os.makedirs(os.path.join(d, 'notation'))
+            browser.SITE = folder
+            os.makedirs(os.path.join(folder, 'notation'))
             name = paths.catalog()[0]['Chant']
             self.assertTrue(browser.needs_drawing(name))                         # no picture yet
-            img = os.path.join(d, 'notation', name + '.png')
+            img = os.path.join(folder, 'notation', name + '.png')
             open(img, 'w').close()
             self.assertFalse(browser.needs_drawing(name))                        # newer than its chant file
             self.assertTrue(browser.needs_drawing(name, redraw=True))
@@ -1133,7 +1133,7 @@ class Server(unittest.TestCase):
             self.assertFalse(browser.needs_drawing('No-such-chant-9'))
         finally:
             browser.SITE = saved
-            subprocess.run(['rm', '-rf', d])
+            subprocess.run(['rm', '-rf', folder])
 
     def test_file_names(self):
         import serve
@@ -1144,18 +1144,18 @@ class Server(unittest.TestCase):
 
     def test_a_page_built_by_other_code_is_rebuilt(self):
         import browser, serve
-        d = tempfile.mkdtemp()
+        folder = tempfile.mkdtemp()
         saved = paths.SITE
         try:
-            paths.SITE = d
+            paths.SITE = folder
             self.assertFalse(serve.page_out_of_date())                   # nothing built yet: built anyway
-            open(os.path.join(d, 'data.js'), 'w').write('window.PRECENTOR = {"pageSignature":"0000"};\n')
+            open(os.path.join(folder, 'data.js'), 'w').write('window.PRECENTOR = {"pageSignature":"0000"};\n')
             self.assertTrue(serve.page_out_of_date())
-            open(os.path.join(d, 'data.js'), 'w').write(f'window.PRECENTOR = {{"pageSignature":"{browser.page_signature()}"}};\n')
+            open(os.path.join(folder, 'data.js'), 'w').write(f'window.PRECENTOR = {{"pageSignature":"{browser.page_signature()}"}};\n')
             self.assertFalse(serve.page_out_of_date())
         finally:
             paths.SITE = saved
-            subprocess.run(['rm', '-rf', d])
+            subprocess.run(['rm', '-rf', folder])
 
 
 class ImportedRecord(unittest.TestCase):
@@ -1183,10 +1183,10 @@ class ImportedRecord(unittest.TestCase):
 class ImportEndpoint(unittest.TestCase):
     def test_answers(self):
         import base64, serve, musicxml
-        b64 = lambda b: base64.b64encode(b).decode()
+        b64 = lambda data: base64.b64encode(data).decode()
         j = serve.api_chant_import({'filename': 'c.musicxml', 'file': b64(musicxml_score := musicxml_bytes())})
         self.assertTrue(j['ok'])
-        self.assertEqual([v['var'] for v in j['parts']['voices']], ['S_notes', 'A_notes', 'T_notes', 'B_notes'])
+        self.assertEqual([voice['var'] for voice in j['parts']['voices']], ['S_notes', 'A_notes', 'T_notes', 'B_notes'])
         self.assertEqual(j['warnings'], [])
         j = serve.api_chant_import({'filename': '../../etc/x.musicxml', 'file': b64(b'<html/>')})
         self.assertFalse(j['ok'])
@@ -1195,7 +1195,7 @@ class ImportEndpoint(unittest.TestCase):
             with self.assertRaises(ValueError):
                 serve.api_chant_import(bad)
         real = musicxml.to_parts
-        musicxml.to_parts = lambda *a: {}['a fault in the importer']
+        musicxml.to_parts = lambda *args: {}['a fault in the importer']
         try:
             j = serve.api_chant_import({'filename': 'c.musicxml', 'file': b64(musicxml_score)})
         finally:
@@ -1213,8 +1213,8 @@ class History(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         subprocess.run(['git', 'init', '-q'], cwd=self.d, check=True)
-        for k, v in (('user.name', 'T'), ('user.email', 't@t')):
-            subprocess.run(['git', 'config', k, v], cwd=self.d, check=True)
+        for key, value in (('user.name', 'T'), ('user.email', 't@t')):
+            subprocess.run(['git', 'config', key, value], cwd=self.d, check=True)
         self.saved = paths.PARISH, paths.CORE
         paths.PARISH, paths.CORE = self.d, self.d
 
@@ -1223,41 +1223,41 @@ class History(unittest.TestCase):
         subprocess.run(['rm', '-rf', self.d])
 
     def write(self, name, text):
-        p = os.path.join(self.d, name)
-        open(p, 'w').write(text)
-        return p
+        path = os.path.join(self.d, name)
+        open(path, 'w').write(text)
+        return path
 
     def test_undo_and_redo(self):
-        f = self.write('a.txt', 'one\n')
-        history.record([f], 'New service: a')
+        path = self.write('a.txt', 'one\n')
+        history.record([path], 'New service: a')
         self.write('a.txt', 'two\n')
-        history.record([f], 'Service: a')
+        history.record([path], 'Service: a')
         last = history.changes()[0]
         self.assertEqual(last['message'], 'Service: a')
         self.assertTrue(history.undo('parish', last['sha'])[0])
-        self.assertEqual(paths.read(f), 'one\n')
+        self.assertEqual(paths.read(path), 'one\n')
         self.assertEqual(history.changes()[0]['message'], 'Undid: Service: a')
         self.assertFalse(history.undo('parish', last['sha'])[0])            # already undone
         self.assertTrue(history.undo('parish', history.changes()[0]['sha'])[0])
-        self.assertEqual(paths.read(f), 'two\n')
+        self.assertEqual(paths.read(path), 'two\n')
         self.assertEqual(history.changes()[0]['message'], 'Redid: Service: a')
 
     def test_changes_from_before_the_rename_can_be_undone(self):
-        f = self.write('a.txt', 'one\n')
-        history.record([f], 'New service: a')
+        path = self.write('a.txt', 'one\n')
+        history.record([path], 'New service: a')
         self.write('a.txt', 'two\n')
         subprocess.run(['git', 'commit', '-q', '-am', 'Service: a', '-m', 'Recorded by the chant browser.'], cwd=self.d, check=True)
         last = history.changes()[0]
         self.assertEqual(last['message'], 'Service: a')
         self.assertTrue(history.undo('parish', last['sha'])[0])
-        self.assertEqual(paths.read(f), 'one\n')
+        self.assertEqual(paths.read(path), 'one\n')
 
     def test_a_sync_reports_its_progress(self):
         """Each step of a sync moves the bar on (save, ask GitHub, bring in, send), ending at the last."""
         remote = tempfile.mkdtemp()
         subprocess.run(['git', 'init', '-q', '--bare', remote], check=True)
-        f = self.write('a.txt', 'one\n')
-        history.record([f], 'New service: a')
+        path = self.write('a.txt', 'one\n')
+        history.record([path], 'New service: a')
         for args in (['remote', 'add', 'origin', remote], ['push', '-q', '-u', 'origin', 'HEAD']):
             subprocess.run(['git'] + args, cwd=self.d, check=True, capture_output=True)
         self.write('a.txt', 'two\n')
@@ -1271,7 +1271,7 @@ class History(unittest.TestCase):
             history.step = real
             subprocess.run(['rm', '-rf', remote])
         self.assertTrue(ok, log)
-        self.assertEqual([d for d, _ in seen], list(range(1, len(seen) + 1)))       # one step at a time
+        self.assertEqual([done for done, _ in seen], list(range(1, len(seen) + 1)))       # one step at a time
         self.assertEqual(len(seen), history.PROGRESS['total'])                        # all of them
         self.assertIn('sending yours to GitHub', seen[-1][1])
 
@@ -1282,15 +1282,15 @@ class History(unittest.TestCase):
         try:
             subprocess.run(['git', 'init', '-q', '--bare', remote], check=True)
             subprocess.run(['git', 'clone', '-q', remote, core], check=True, capture_output=True)
-            for k, v in (('user.name', 'T'), ('user.email', 't@t')):
-                subprocess.run(['git', 'config', k, v], cwd=core, check=True)
+            for key, value in (('user.name', 'T'), ('user.email', 't@t')):
+                subprocess.run(['git', 'config', key, value], cwd=core, check=True)
             open(os.path.join(core, 'tool.py'), 'w').write('x = 1\n')
             subprocess.run(['git', 'add', '-A'], cwd=core, check=True)
             subprocess.run(['git', 'commit', '-q', '-m', 'tools'], cwd=core, check=True)
             subprocess.run(['git', 'push', '-q', '-u', 'origin', 'HEAD'], cwd=core, check=True, capture_output=True)
             paths.CORE = core
             open(os.path.join(core, 'scratch.txt'), 'w').write('private notes\n')     # left there by hand
-            self.assertEqual([r['files'] for r in history.pending() if r['repo'] == 'precentor'], [[]])
+            self.assertEqual([change['files'] for change in history.pending() if change['repo'] == 'precentor'], [[]])
             ok, log = history.sync('by hand')
             self.assertTrue(ok, log)
             pushed = lambda: subprocess.run(['git', 'ls-tree', '-r', '--name-only', 'HEAD'], cwd=remote,
@@ -1317,10 +1317,10 @@ class History(unittest.TestCase):
         remote, core, other = tempfile.mkdtemp(), tempfile.mkdtemp(), tempfile.mkdtemp()
         try:
             subprocess.run(['git', 'init', '-q', '--bare', remote], check=True)
-            for d in (core, other):
-                subprocess.run(['git', 'clone', '-q', remote, d], check=True, capture_output=True)
-                for k, v in (('user.name', 'T'), ('user.email', 't@t')):
-                    subprocess.run(['git', 'config', k, v], cwd=d, check=True)
+            for folder in (core, other):
+                subprocess.run(['git', 'clone', '-q', remote, folder], check=True, capture_output=True)
+                for key, value in (('user.name', 'T'), ('user.email', 't@t')):
+                    subprocess.run(['git', 'config', key, value], cwd=folder, check=True)
             open(os.path.join(core, 'tool.py'), 'w').write('x = 1\n')
             subprocess.run(['git', 'add', '-A'], cwd=core, check=True)
             subprocess.run(['git', 'commit', '-q', '-m', 'tools'], cwd=core, check=True)
@@ -1347,11 +1347,11 @@ class History(unittest.TestCase):
         self.assertEqual(history.undo('parish', 'HEAD~2..HEAD'), (False, 'no such change'))
 
     def test_an_undo_commits_only_its_own_files(self):
-        f = self.write('a.txt', 'one\n')
-        history.record([f], 'New service: a')
+        path = self.write('a.txt', 'one\n')
+        history.record([path], 'New service: a')
         sha = history.changes()[0]['sha']
-        g = self.write('b.txt', 'staged by hand\n')
-        subprocess.run(['git', 'add', g], cwd=self.d, check=True)
+        staged = self.write('b.txt', 'staged by hand\n')
+        subprocess.run(['git', 'add', staged], cwd=self.d, check=True)
         history.undo('parish', sha)
         shown = subprocess.run(['git', 'show', '--name-only', '--format=', 'HEAD'], cwd=self.d,
                                capture_output=True, text=True).stdout.split()
@@ -1370,8 +1370,8 @@ class PsalmHistory(unittest.TestCase):
         shutil.rmtree(self.d)
 
     def write(self, rel, text):
-        with open(os.path.join(self.d, rel), 'w', encoding='utf-8') as fh:
-            fh.write(text)
+        with open(os.path.join(self.d, rel), 'w', encoding='utf-8') as file:
+            file.write(text)
 
     def test_file_wins_over_legacy_and_unsung_file_over_schedule(self):
         import browser
@@ -1384,9 +1384,9 @@ class PsalmHistory(unittest.TestCase):
         with mock.patch.object(paths, 'SUNDAYS', os.path.join(self.d, 'sundays')), \
                 mock.patch.object(paths, 'LEGACY_HISTORY', os.path.join(self.d, 'legacy', 'history.csv')), \
                 mock.patch.object(paths, 'HOME', self.d), \
-                mock.patch.object(browser.dt, 'date', mock.Mock(today=lambda: D('2026-11-09'))):
+                mock.patch.object(browser.dt, 'date', mock.Mock(today=lambda: iso_date('2026-11-09'))):
             rows = browser.history()
-        self.assertEqual([(r['date'], r['verses'], r['source']) for r in rows],
+        self.assertEqual([(row['date'], row['verses'], row['source']) for row in rows],
                          [('2026-10-31', '13-21', 'legacy'), ('2026-11-01', '1-10, 22', 'new')])
 
     def test_verse_span(self):
@@ -1399,15 +1399,15 @@ class Summary(unittest.TestCase):
     def test_planned_services_as_text(self):
         """The planner's summary: services from a date on, psalm and chant, hymn titles, and a note."""
         import summary
-        d = tempfile.mkdtemp()
+        folder = tempfile.mkdtemp()
         files = {'2026-12-06.txt': 'date: 2026-12-06\npsalm: 85\nchant: Cross-2\nopening: 76\n',
                  '2026-12-20.txt': 'date: 2026-12-20\npsalm: 23\nchant: Turle-2\norganist: AYC\n'
                                    'opening: 390 Praise to the Lord\nanthem: Song for Athene | Tavener\nnote: Lessons and carols after\n',
                  '2026-12-24-midnight.txt': 'date: 2026-12-24\npsalm: 96\nclosing: 100\n'}
         for n, text in files.items():
-            open(os.path.join(d, n), 'w', encoding='utf-8').write(text)
+            open(os.path.join(folder, n), 'w', encoding='utf-8').write(text)
         old = paths.SUNDAYS, service.schedule
-        paths.SUNDAYS, service.schedule = d, lambda: []
+        paths.SUNDAYS, service.schedule = folder, lambda: []
         try:
             text = summary.summary('2026-12-13', today='2026-12-15')
             everything = summary.summary(everything=True, today='2026-12-15')

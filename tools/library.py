@@ -64,9 +64,9 @@ def _settings_file(path, out):
         for line in paths.read(path).splitlines():
             if line.lstrip().startswith('#'):
                 continue
-            k, sep, v = re.sub(r'\s+#.*$', '', line).partition(':')
-            if sep and k.strip() and not re.fullmatch(r'[A-Za-z]', k.strip()):   # C:\... is a path, not a key
-                out[k.strip().lower()] = v.strip()
+            key, sep, value = re.sub(r'\s+#.*$', '', line).partition(':')
+            if sep and key.strip() and not re.fullmatch(r'[A-Za-z]', key.strip()):   # C:\... is a path, not a key
+                out[key.strip().lower()] = value.strip()
     return out
 
 
@@ -74,49 +74,49 @@ def settings():
     return _settings_file(os.path.join(DIR, 'library.txt'), {})
 
 
-def _list(v, sep=r'[;,]'):
-    return [x.strip() for x in re.split(sep, v or '') if x.strip()]
+def _list(text, sep=r'[;,]'):
+    return [x.strip() for x in re.split(sep, text or '') if x.strip()]
 
 
-def catalog_file(s=None):
-    s = settings() if s is None else s
-    return os.path.expanduser(s['catalog']) if s.get('catalog') else os.path.join(DIR, 'catalog.csv')
+def catalog_file(config=None):
+    config = settings() if config is None else config
+    return os.path.expanduser(config['catalog']) if config.get('catalog') else os.path.join(DIR, 'catalog.csv')
 
 
-def _folders(s, key):
-    return [os.path.expanduser(f) for f in _list(s.get(key), r';')]
+def _folders(config, key):
+    return [os.path.expanduser(folder) for folder in _list(config.get(key), r';')]
 
 
-def score_folders(s=None):
+def score_folders(config=None):
     """The score folders this computer has (the organ folders too): list each computer's, and each uses its own."""
-    s = settings() if s is None else s
+    config = settings() if config is None else config
     out = []
-    for p in _folders(s, 'score folders') + _folders(s, 'organ folders'):
-        if os.path.isdir(p) and p not in out:
-            out.append(p)
+    for folder in _folders(config, 'score folders') + _folders(config, 'organ folders'):
+        if os.path.isdir(folder) and folder not in out:
+            out.append(folder)
     return out
 
 
-def organ_folders(s=None):
-    s = settings() if s is None else s
-    return {os.path.realpath(p) for p in _folders(s, 'organ folders') if os.path.isdir(p)}
+def organ_folders(config=None):
+    config = settings() if config is None else config
+    return {os.path.realpath(folder) for folder in _folders(config, 'organ folders') if os.path.isdir(folder)}
 
 
-def folder_seasons(s=None):
+def folder_seasons(config=None):
     """'Advent = advent, Christmas = christmas epiphany, General = any' -> {'advent': 'advent', ...} (first season)"""
-    s = settings() if s is None else s
+    config = settings() if config is None else config
     out = {}
-    for pair in _list(s.get('folder seasons'), r',|;'):
-        k, _, v = pair.partition('=')
-        v = (v.split() or [''])[0].lower()
-        out[k.strip().lower()] = '' if v in ('any', 'all', '') else v
+    for pair in _list(config.get('folder seasons'), r',|;'):
+        folder, _, season = pair.partition('=')
+        season = (season.split() or [''])[0].lower()
+        out[folder.strip().lower()] = '' if season in ('any', 'all', '') else season
     return out
 
 
 # ------------------------------------------------------------------ the catalog
-def norm(s):
-    s = unicodedata.normalize('NFKD', s or '').encode('ascii', 'ignore').decode()
-    return re.sub(r'[^a-z0-9]', '', s.lower())
+def norm(text):
+    text = unicodedata.normalize('NFKD', text or '').encode('ascii', 'ignore').decode()
+    return re.sub(r'[^a-z0-9]', '', text.lower())
 
 
 def surname(composer):
@@ -128,17 +128,17 @@ def read(path=None):
     path = path or catalog_file()
     if not os.path.exists(path):
         return []
-    with open(path, encoding='utf-8-sig', newline='') as fh:
-        rows = [{c: (r.get(c) or '').strip() for c in COLUMNS} | {k: (v or '').strip() for k, v in r.items() if k and k not in COLUMNS}
-                for r in csv.DictReader(fh)]
-    return [r for r in rows if r['Title']]
+    with open(path, encoding='utf-8-sig', newline='') as file:
+        rows = [{column: (row.get(column) or '').strip() for column in COLUMNS} | {key: (value or '').strip() for key, value in row.items() if key and key not in COLUMNS}
+                for row in csv.DictReader(file)]
+    return [row for row in rows if row['Title']]
 
 
 def in_git(path):
     """Whether the catalog is in the parish's (git) folder, so Undo covers it."""
     import history
-    p = os.path.abspath(path)
-    return p.startswith(os.path.abspath(paths.HOME) + os.sep) and bool(history.repo_of(p))
+    full_path = os.path.abspath(path)
+    return full_path.startswith(os.path.abspath(paths.HOME) + os.sep) and bool(history.repo_of(full_path))
 
 
 def write(rows, path=None):
@@ -146,31 +146,31 @@ def write(rows, path=None):
     path = path or catalog_file()
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     if os.path.exists(path) and not in_git(path):
-        b = os.path.join(os.path.dirname(path), 'backups')
-        os.makedirs(b, exist_ok=True)
-        shutil.copy2(path, os.path.join(b, dt.datetime.now().strftime('catalog-%Y%m%d-%H%M%S.csv')))
+        backups = os.path.join(os.path.dirname(path), 'backups')
+        os.makedirs(backups, exist_ok=True)
+        shutil.copy2(path, os.path.join(backups, dt.datetime.now().strftime('catalog-%Y%m%d-%H%M%S.csv')))
     give_ids(rows)
-    extra = [k for r in rows for k in r if k not in COLUMNS]
+    extra = [key for row in rows for key in row if key not in COLUMNS]
     cols = COLUMNS + list(dict.fromkeys(extra))
-    with open(path, 'w', encoding='utf-8', newline='') as fh:
-        w = csv.DictWriter(fh, cols, extrasaction='ignore')
-        w.writeheader()
-        w.writerows(sorted(rows, key=lambda r: (surname(r['Composer']), norm(r['Title']))))
+    with open(path, 'w', encoding='utf-8', newline='') as file:
+        writer = csv.DictWriter(file, cols, extrasaction='ignore')
+        writer.writeheader()
+        writer.writerows(sorted(rows, key=lambda row: (surname(row['Composer']), norm(row['Title']))))
     return path
 
 
 def give_ids(rows):
     """An ID (L0001, L0002…) for each row without one."""
-    n = max([int(m.group(1)) for r in rows for m in [re.fullmatch(r'L(\d+)', r.get('ID') or '')] if m] + [0])
-    for r in rows:
-        if not r.get('ID'):
+    n = max([int(match.group(1)) for have_row in rows for match in [re.fullmatch(r'L(\d+)', have_row.get('ID') or '')] if match] + [0])
+    for row in rows:
+        if not row.get('ID'):
             n += 1
-            r['ID'] = f'L{n:04d}'
+            row['ID'] = f'L{n:04d}'
     return rows
 
 
 def by_id(rows, i):
-    return next((r for r in rows if i and r.get('ID') == i), None)
+    return next((row for row in rows if i and row.get('ID') == i), None)
 
 
 # ------------------------------------------------------------------ what the record calls a piece
@@ -183,31 +183,31 @@ def links(path=None):
     path = path or links_file()
     if not os.path.exists(path):
         return {}
-    with open(path, encoding='utf-8-sig', newline='') as fh:
-        return {(r.get('Record') or '').strip(): (r.get('ID') or '').strip() for r in csv.DictReader(fh)
-                if (r.get('Record') or '').strip() and (r.get('ID') or '').strip()}
+    with open(path, encoding='utf-8-sig', newline='') as file:
+        return {(row.get('Record') or '').strip(): (row.get('ID') or '').strip() for row in csv.DictReader(file)
+                if (row.get('Record') or '').strip() and (row.get('ID') or '').strip()}
 
 
 def write_links(got, path=None):
     path = path or links_file()
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
-    with open(path, 'w', encoding='utf-8', newline='') as fh:
-        w = csv.writer(fh)
-        w.writerow(['Record', 'ID'])
-        w.writerows(sorted(got.items(), key=lambda x: norm(x[0])))
+    with open(path, 'w', encoding='utf-8', newline='') as file:
+        writer = csv.writer(file)
+        writer.writerow(['Record', 'ID'])
+        writer.writerows(sorted(got.items(), key=lambda x: norm(x[0])))
     return path
 
 
-def piece(r):
+def piece(row):
     """The planner's way of writing it: 'Title - Composer (dates)'."""
-    comp = r['Composer'] + (f" ({r['Years']})" if r.get('Years') and r['Composer'] else '')
-    return f"{r['Title']} - {comp}" if comp else r['Title']
+    comp = row['Composer'] + (f" ({row['Years']})" if row.get('Years') and row['Composer'] else '')
+    return f"{row['Title']} - {comp}" if comp else row['Title']
 
 
 def split_piece(value):
     value = value or ''
-    m = re.search(r'\s*\(([^)]*\d[^)]*)\)\s*$', value)            # the dates first: '(1944 - 2013)' has a ' - '
-    rest, years = (value[:m.start()], re.sub(r'\s+-\s+', '-', m.group(1))) if m else (value, '')
+    match = re.search(r'\s*\(([^)]*\d[^)]*)\)\s*$', value)            # the dates first: '(1944 - 2013)' has a ' - '
+    rest, years = (value[:match.start()], re.sub(r'\s+-\s+', '-', match.group(1))) if match else (value, '')
     title, sep, composer = rest.rpartition(' - ')
     if not sep:
         return value.strip(), '', ''
@@ -221,28 +221,28 @@ def find(rows, value, linked=None):
     if hit:
         return hit
     title, composer, _ = split_piece(value)
-    hits = [r for r in rows if norm(r['Title']) == norm(title)]
+    hits = [row for row in rows if norm(row['Title']) == norm(title)]
     if composer:
-        hits = [r for r in hits if surname(r['Composer']) == surname(composer)]
+        hits = [row for row in hits if surname(row['Composer']) == surname(composer)]
     return hits[0] if hits else None
 
 
 def clean(row):
     """A row as the planner sent it, checked."""
-    r = {c: (row.get(c) if isinstance(row.get(c), str) else '').strip() for c in COLUMNS}
-    if not r['Title']:
+    cleaned = {column: (row.get(column) if isinstance(row.get(column), str) else '').strip() for column in COLUMNS}
+    if not cleaned['Title']:
         raise ValueError('a piece needs a title')
-    if r['Format'] and r['Format'] not in FORMATS:
+    if cleaned['Format'] and cleaned['Format'] not in FORMATS:
         raise ValueError('Format is PDF, Octavo, or Book')
-    r['Season'] = r['Season'].lower().replace(' ', '_')
-    r['Used as'] = r['Used as'].lower()
-    if r['Used as'] and r['Used as'] not in USES:
+    cleaned['Season'] = cleaned['Season'].lower().replace(' ', '_')
+    cleaned['Used as'] = cleaned['Used as'].lower()
+    if cleaned['Used as'] and cleaned['Used as'] not in USES:
         raise ValueError('Used as is ' + ', '.join(USES[:-1]) + ' or ' + USES[-1])
-    if r['Season'] and r['Season'] not in SEASONS:
+    if cleaned['Season'] and cleaned['Season'] not in SEASONS:
         raise ValueError('Season is one of ' + ', '.join(SEASONS) + ', or empty for any time')
-    if r['Copies'] and not r['Copies'].isdigit():
+    if cleaned['Copies'] and not cleaned['Copies'].isdigit():
         raise ValueError('Copies is a number')
-    return r
+    return cleaned
 
 
 def save(row, rows=None):
@@ -252,7 +252,7 @@ def save(row, rows=None):
     new = clean(row)
     old = by_id(rows, new['ID'])
     if old:
-        old.update({k: v for k, v in new.items() if k != 'File' or v})
+        old.update({key: value for key, value in new.items() if key != 'File' or value})
         return rows, old, False
     if new['ID'] and not re.fullmatch(r'[A-Z]+\d+', new['ID']):
         raise ValueError('that ID is not one of the library\'s')
@@ -268,7 +268,7 @@ def add(row, rows=None):
     new = clean(row)
     old = find(rows, piece(new))
     if old:
-        old.update({k: v for k, v in new.items() if v and not old.get(k)})
+        old.update({key: value for key, value in new.items() if value and not old.get(key)})
         return rows, old, False
     rows.append(new)
     return rows, new, True
@@ -279,7 +279,7 @@ def season_of(dates):
     """The season a piece belongs to, from the dates it was sung: one season for most of them, else '' (any time).
     The season after Pentecost is half the year, so a piece sung then is taken as for any time."""
     import lectionary
-    seen = [lectionary.season(dt.date.fromisoformat(d[:10])) for d in dates if re.match(r'\d{4}-\d\d-\d\d', d)]
+    seen = [lectionary.season(dt.date.fromisoformat(date[:10])) for date in dates if re.match(r'\d{4}-\d\d-\d\d', date)]
     if not seen:
         return ''
     best = max(set(seen), key=seen.count)
@@ -304,7 +304,7 @@ def from_record(rows=None, repertoire=None):
             if service.hymns(item) or find(rows, item, linked) or unknown(item):
                 continue
             title, composer, years = split_piece(item)
-            rows.append({c: '' for c in COLUMNS} | {'Title': title, 'Composer': composer, 'Years': years,
+            rows.append({column: '' for column in COLUMNS} | {'Title': title, 'Composer': composer, 'Years': years,
                                                      'Season': season_of(dates), 'Voicing': voicing})
             n += 1
     return rows, n
@@ -315,12 +315,12 @@ def shown(rows):
     """The catalog as the planner shows it: what a parish's plugins make of it (plugin.py's library(rows), say
     from a music library kept elsewhere). The catalog itself is not changed."""
     import plugins
-    for name, m in plugins.modules().items():
-        if hasattr(m, 'library'):
+    for name, module in plugins.modules().items():
+        if hasattr(module, 'library'):
             try:
-                rows = m.library([dict(r) for r in rows])
-            except Exception as e:                       # a broken plugin shouldn't stop the page
-                sys.stderr.write(f'  plugin {name}: library() failed: {e}\n')
+                rows = module.library([dict(row) for row in rows])
+            except Exception as error:                       # a broken plugin shouldn't stop the page
+                sys.stderr.write(f'  plugin {name}: library() failed: {error}\n')
     return rows
 
 
@@ -328,9 +328,9 @@ def plugin_save(row, pdf):
     """A plugin that keeps pieces in a catalog of its own (plugin.py's library_save(row, pdf)) keeps this one there:
     -> (the row as it has it, with its ID and File, what it has to say) or None when no plugin takes it."""
     import plugins
-    for m in plugins.modules().values():
-        if hasattr(m, 'library_save'):
-            got = m.library_save(dict(row), pdf)
+    for module in plugins.modules().values():
+        if hasattr(module, 'library_save'):
+            got = module.library_save(dict(row), pdf)
             if got:
                 return got
     return None
@@ -340,10 +340,10 @@ def plugin_files():
     """The PDFs a plugin looks after (plugin.py's library_files()), which Look for new PDFs leaves to it."""
     import plugins
     out = set()
-    for m in plugins.modules().values():
-        if hasattr(m, 'library_files'):
+    for module in plugins.modules().values():
+        if hasattr(module, 'library_files'):
             try:
-                out |= {os.path.basename(str(f).replace('\\', '/')).lower() for f in m.library_files()}
+                out |= {os.path.basename(str(file).replace('\\', '/')).lower() for file in module.library_files()}
             except Exception:
                 pass
     return out
@@ -359,28 +359,28 @@ def parse_name(filename, pattern='{composer}-{title}'):
     joins the composer: 'Gruber, arr. Paulus'."""
     stem = os.path.splitext(os.path.basename(filename))[0]
     pat = os.path.splitext(pattern)[0] if pattern.lower().endswith('.pdf') else pattern
-    rx = re.escape(pat)
-    for k in ('composer', 'title', 'catalog', 'season'):
-        rx = rx.replace(re.escape('{' + k + '}'), f'(?P<{k}>.+?)' if k != 'title' else f'(?P<{k}>.+)')
-    m = re.fullmatch(rx, stem)
-    got = {k: v for k, v in (m.groupdict() if m else {'title': stem}).items()}
+    regex = re.escape(pat)
+    for key in ('composer', 'title', 'catalog', 'season'):
+        regex = regex.replace(re.escape('{' + key + '}'), f'(?P<{key}>.+?)' if key != 'title' else f'(?P<{key}>.+)')
+    match = re.fullmatch(regex, stem)
+    got = {group: value for group, value in (match.groupdict() if match else {'title': stem}).items()}
     out = {'Composer': got.get('composer', ''), 'Title': got.get('title', stem), 'Catalog no.': got.get('catalog', '')}
-    a = re.search(r'[-_]arr[._]+([^-]+)$', out['Title'])
-    arranger = a.group(1) if a and a.start() else ''
+    arranged = re.search(r'[-_]arr[._]+([^-]+)$', out['Title'])
+    arranger = arranged.group(1) if arranged and arranged.start() else ''
     if arranger:
-        out['Title'] = out['Title'][:a.start()]
+        out['Title'] = out['Title'][:arranged.start()]
     if not out['Catalog no.']:
-        c = CATALOG_NO.match(out['Title'])
-        if c:
-            out['Catalog no.'], out['Title'] = c.group(1), c.group(2)
+        catalog_match = CATALOG_NO.match(out['Title'])
+        if catalog_match:
+            out['Catalog no.'], out['Title'] = catalog_match.group(1), catalog_match.group(2)
     if out['Catalog no.']:
-        p = re.match(r'([A-Za-z]+)\.?_?0*(\d.*)$', out['Catalog no.'])
-        if p:
-            letters = p.group(1)
+        number_match = re.match(r'([A-Za-z]+)\.?_?0*(\d.*)$', out['Catalog no.'])
+        if number_match:
+            letters = number_match.group(1)
             out['Catalog no.'] = (letters.capitalize() + '.' if letters.lower() == 'op' else letters.upper()
-                                  if len(letters) <= 3 else letters) + ' ' + p.group(2).replace('_', '/')
-    for k in out:
-        out[k] = re.sub(r'\s+', ' ', out[k].replace('_', ' ')).strip()
+                                  if len(letters) <= 3 else letters) + ' ' + number_match.group(2).replace('_', '/')
+    for key in out:
+        out[key] = re.sub(r'\s+', ' ', out[key].replace('_', ' ')).strip()
     out['Composer'] = re.sub(r'\s+([A-Z])$', r', \1', out['Composer'])        # Thomson_R -> Thomson, R
     if arranger:
         arr = re.sub(r'\s+([A-Z])$', r' (\1)', re.sub(r'\s+', ' ', arranger.replace('_', ' ')).strip())
@@ -388,45 +388,45 @@ def parse_name(filename, pattern='{composer}-{title}'):
     return out
 
 
-def _found(s, skip):
+def _found(config, skip):
     """(the PDF's path inside its score folder, whether that's an organ folder) for each PDF in the score folders"""
-    organ = organ_folders(s)
-    return [(f, os.path.realpath(folder) in organ) for folder in score_folders(s) for f in _files(folder, skip)]
+    organ = organ_folders(config)
+    return [(file, os.path.realpath(folder) in organ) for folder in score_folders(config) for file in _files(folder, skip)]
 
 
 def _files(folder, skip):
-    for d, subs, files in os.walk(folder):
-        subs[:] = sorted(s for s in subs if s.lower() not in skip and not s.startswith(('.', '_')) and s != 'backups')
-        for f in sorted(files):
-            if f.lower().endswith('.pdf'):
-                yield os.path.relpath(os.path.join(d, f), folder).replace(os.sep, '/')
+    for folder_path, subs, files in os.walk(folder):
+        subs[:] = sorted(sub for sub in subs if sub.lower() not in skip and not sub.startswith(('.', '_')) and sub != 'backups')
+        for name in sorted(files):
+            if name.lower().endswith('.pdf'):
+                yield os.path.relpath(os.path.join(folder_path, name), folder).replace(os.sep, '/')
 
 
-def scan(rows=None, s=None):
+def scan(rows=None, config=None):
     """What's in the score folders and not in the catalog, and the other way about.
     -> {'new': [draft rows], 'moved': [[row's file, where it is now]], 'missing': [files]}"""
-    s = settings() if s is None else s
+    config = settings() if config is None else config
     rows = read() if rows is None else rows
-    skip = {x.lower() for x in _list(s.get('skip folders'))}
-    seasons, pattern = folder_seasons(s), s.get('names') or '{composer}-{title}'
-    found_in = _found(s, skip)
-    found, organ = [f for f, _ in found_in], {f for f, o in found_in if o}
-    have = {r['File'] for r in rows if r['File']}
+    skip = {x.lower() for x in _list(config.get('skip folders'))}
+    seasons, pattern = folder_seasons(config), config.get('names') or '{composer}-{title}'
+    found_in = _found(config, skip)
+    found, organ = [found_file for found_file, _ in found_in], {found_file for found_file, is_organ in found_in if is_organ}
+    have = {have_row['File'] for have_row in rows if have_row['File']}
     by_name = {}
-    for f in found:
-        by_name.setdefault(os.path.basename(f).lower(), []).append(f)
+    for file in found:
+        by_name.setdefault(os.path.basename(file).lower(), []).append(file)
     out = {'new': [], 'moved': [], 'missing': []}
-    for r in rows:
-        if r['File'] and r['File'] not in found:
-            elsewhere = [f for f in by_name.get(os.path.basename(r['File']).lower(), []) if f not in have]
-            (out['moved'].append([r['File'], elsewhere[0]]) if len(elsewhere) == 1 else out['missing'].append(r['File']))
-    moved_to, theirs = {b for _, b in out['moved']}, plugin_files()
-    for f in found:
-        if f in have or f in moved_to or os.path.basename(f).lower() in theirs:      # a plugin looks after it
+    for row in rows:
+        if row['File'] and row['File'] not in found:
+            elsewhere = [found_file for found_file in by_name.get(os.path.basename(row['File']).lower(), []) if found_file not in have]
+            (out['moved'].append([row['File'], elsewhere[0]]) if len(elsewhere) == 1 else out['missing'].append(row['File']))
+    moved_to, theirs = {target for _, target in out['moved']}, plugin_files()
+    for file in found:
+        if file in have or file in moved_to or os.path.basename(file).lower() in theirs:      # a plugin looks after it
             continue
-        top = f.split('/')[0].lower() if '/' in f else ''
-        draft = {c: '' for c in COLUMNS} | parse_name(f, pattern) | {'Format': 'PDF', 'File': f, 'Season': seasons.get(top, ''),
-                                                                     'Voicing': 'organ' if f in organ else ''}
+        top = file.split('/')[0].lower() if '/' in file else ''
+        draft = {column: '' for column in COLUMNS} | parse_name(file, pattern) | {'Format': 'PDF', 'File': file, 'Season': seasons.get(top, ''),
+                                                                     'Voicing': 'organ' if file in organ else ''}
         same = find(rows, piece(draft))
         out['new'].append(draft | ({'Matches': piece(same)} if same else {}))     # keeping it gives that row its PDF
     return out
@@ -434,19 +434,19 @@ def scan(rows=None, s=None):
 
 def apply_moves(rows, moved):
     for old, new in moved:
-        for r in rows:
-            if r['File'] == old:
-                r['File'] = new
+        for row in rows:
+            if row['File'] == old:
+                row['File'] = new
     return rows
 
 
 def _comps(composer):
     """The composer's surname and the arranger's: 'Gruber, arr. Paulus' -> {'gruber', 'paulus'}"""
     text = composer or ''
-    a = re.search(r'\barr\.?\s+(.+)$', text)
-    out = {_comp(text[:a.start()].rstrip(' ,('))} if a else {_comp(text)}
-    if a:
-        out.add(_comp(a.group(1)))
+    arranger = re.search(r'\barr\.?\s+(.+)$', text)
+    out = {_comp(text[:arranger.start()].rstrip(' ,('))} if arranger else {_comp(text)}
+    if arranger:
+        out.add(_comp(arranger.group(1)))
     return out - {''}
 
 
@@ -457,34 +457,34 @@ def _comp(composer):
     return norm(name.split()[-1]) if name.split() else ''
 
 
-def pdfs(rows=None, s=None):
+def pdfs(rows=None, config=None):
     """The PDF on this computer for each piece: its File if that's there, else a PDF in the score folders whose
     name gives the same title (or the start of it) and composer. -> {piece: file}"""
-    s = settings() if s is None else s
+    config = settings() if config is None else config
     rows = read() if rows is None else rows
-    if not score_folders(s):
+    if not score_folders(config):
         return {}
-    skip = {x.lower() for x in _list(s.get('skip folders'))}
-    pattern = s.get('names') or '{composer}-{title}'
-    found = [(f, parse_name(f, pattern), catalog_nos(os.path.basename(f))) for f, _ in _found(s, skip)]
+    skip = {x.lower() for x in _list(config.get('skip folders'))}
+    pattern = config.get('names') or '{composer}-{title}'
+    found = [(found_file, parse_name(found_file, pattern), catalog_nos(os.path.basename(found_file))) for found_file, _ in _found(config, skip)]
     out = {}
-    for r in rows:
-        if r['File'] and score_path(r['File'], s):
-            out[piece(r)] = r['File']
+    for row in rows:
+        if row['File'] and score_path(row['File'], config):
+            out[piece(row)] = row['File']
             continue
-        t, c = norm(r['Title']), _comps(r['Composer'])
-        nos = catalog_nos(r['Catalog no.'] + ' ' + r['Title'])
-        if len(t) < 4:
+        title, composers = norm(row['Title']), _comps(row['Composer'])
+        nos = catalog_nos(row['Catalog no.'] + ' ' + row['Title'])
+        if len(title) < 4:
             continue
-        for f, d, fnos in found:
-            ft = norm(d['Title'])
-            if c and d['Composer'] and not c & _comps(d['Composer']):
+        for file, draft, fnos in found:
+            file_title = norm(draft['Title'])
+            if composers and draft['Composer'] and not composers & _comps(draft['Composer']):
                 continue
             if nos and fnos and not nos & fnos:          # the same title, another work: BWV 553 is not BWV 531
                 continue
-            if ft == t or (len(ft) >= 8 and (t.startswith(ft) or ft.startswith(t))) or (
-                    c and nos & fnos):                   # Fugue in A minor, BWV 543/2: BWV 543's PDF
-                out[piece(r)] = f
+            if file_title == title or (len(file_title) >= 8 and (title.startswith(file_title) or file_title.startswith(title))) or (
+                    composers and nos & fnos):                   # Fugue in A minor, BWV 543/2: BWV 543's PDF
+                out[piece(row)] = file
                 break
     return out
 
@@ -547,7 +547,7 @@ def slot_titles(row):
         return {'magnificat' if mag else 'nunc dimittis': title}
     both = BOTH_NAMED.match(title)
     rest = both.group(1).strip() if both else title
-    name = lambda c: c if not rest else f'{c} {rest}' if re.match(r'(in|on|for)\b', rest, re.I) else f'{c} ({rest})'
+    name = lambda canticle: canticle if not rest else f'{canticle} {rest}' if re.match(r'(in|on|for)\b', rest, re.I) else f'{canticle} ({rest})'
     return {'magnificat': name('Magnificat'), 'nunc dimittis': name('Nunc dimittis')}
 
 
@@ -560,46 +560,46 @@ def catalog_nos(text):
     """'Prelude in A minor, BWV 543/1' -> {'bwv543'}; 'Op. 122, No. 5' -> {'op122'}: the work, not its part.
     A file's 'Bach-BWV_0553-0560-8_Kleine...' is each of BWV 553 to 560."""
     out = set()
-    for k, a, b in re.findall(r'(?<![A-Za-z])(Op|BWV|HWV|SWV|SV|KV|K|RV|WAB|Hob|TWV|BuxWV|ZWV|Z|FW|MB|FVB|P)\.?[\s_]*(\d+)(?:-(\d+)(?=-))?',
+    for kind, first, last in re.findall(r'(?<![A-Za-z])(Op|BWV|HWV|SWV|SV|KV|K|RV|WAB|Hob|TWV|BuxWV|ZWV|Z|FW|MB|FVB|P)\.?[\s_]*(\d+)(?:-(\d+)(?=-))?',
                               text or '', re.I):
-        lo, hi = int(a), int(b) if b else int(a)
-        out |= {k.lower() + str(n) for n in range(lo, hi + 1 if lo <= hi <= lo + 50 else lo + 1)}
+        low, high = int(first), int(last) if last else int(first)
+        out |= {kind.lower() + str(n) for n in range(low, high + 1 if low <= high <= low + 50 else low + 1)}
     return out
 
 
-def score_path(file, s=None):
+def score_path(file, config=None):
     """The PDF a row's File names, on this computer; never anything outside a score folder, nor anything but a PDF
     (the launcher opens it with whatever program the computer uses for that kind of file)."""
     if not str(file).lower().endswith('.pdf'):
         return None
-    for folder in score_folders(s):
-        p = os.path.realpath(os.path.join(folder, file))
-        if p.startswith(os.path.realpath(folder) + os.sep) and os.path.isfile(p):
-            return p
+    for folder in score_folders(config):
+        path = os.path.realpath(os.path.join(folder, file))
+        if path.startswith(os.path.realpath(folder) + os.sep) and os.path.isfile(path):
+            return path
     return None
 
 
-def place_pdf(row, data, s=None):
+def place_pdf(row, data, config=None):
     """Put a PDF added in the planner into the first score folder, named by the 'file new pdfs' rule (or as it
     came); organ music goes into the first organ folder, if there is one. -> its File path"""
-    s = settings() if s is None else s
-    folders = score_folders(s)
-    organ = [f for f in folders if os.path.realpath(f) in organ_folders(s)]
+    config = settings() if config is None else config
+    folders = score_folders(config)
+    organ = [folder for folder in folders if os.path.realpath(folder) in organ_folders(config)]
     if organ and is_organ(row):
-        folders = organ + [f for f in folders if f not in organ]
+        folders = organ + [folder for folder in folders if folder not in organ]
     if not folders:
         raise ValueError('no score folder is set: add "score folders:" to parish/library/library.txt')
     if not data.startswith(b'%PDF'):
         raise ValueError('that file is not a PDF')
-    rule = s.get('file new pdfs') or '{composer}-{title}.pdf'
-    us = lambda v: re.sub(r'[\\/:*?"<>|]', '', re.sub(r'\s+', '_', (v or '').strip()))
-    vals = {'composer': us(row['Composer']) or 'Anonymous', 'title': us(row['Title']),
-            'catalog': us(row['Catalog no.'].replace('.', '')), 'season': ''}
+    rule = config.get('file new pdfs') or '{composer}-{title}.pdf'
+    underscored = lambda value: re.sub(r'[\\/:*?"<>|]', '', re.sub(r'\s+', '_', (value or '').strip()))
+    vals = {'composer': underscored(row['Composer']) or 'Anonymous', 'title': underscored(row['Title']),
+            'catalog': underscored(row['Catalog no.'].replace('.', '')), 'season': ''}
     # {season}: the folder that holds this season's music, as the person named it (folder seasons:), if there is one
-    fs = folder_seasons(s)
+    fs = folder_seasons(config)
     here = sorted(os.listdir(folders[0])) if os.path.isdir(folders[0]) else []
-    vals['season'] = next((f for f in here if os.path.isdir(os.path.join(folders[0], f))
-                           and fs.get(f.lower(), None) == row['Season']), '')
+    vals['season'] = next((folder for folder in here if os.path.isdir(os.path.join(folders[0], folder))
+                           and fs.get(folder.lower(), None) == row['Season']), '')
     rel = re.sub(r'/+', '/', rule.format(**vals)).strip('/')
     rel = re.sub(r'(^|/)[-_]+|[-_]+(?=\.pdf$)|(?<=-)-+', r'\1', rel)       # what an empty {catalog} leaves behind
     if not rel.lower().endswith('.pdf'):
@@ -615,56 +615,56 @@ def place_pdf(row, data, s=None):
 
 
 # ------------------------------------------------------------------ for the page
-def folder_status(s=None):
+def folder_status(config=None):
     """Whether this computer has a score folder, or which listed ones it looked for. The page is built once and
     committed, so the launcher tells it again on each computer (serve.py's /api/ping)."""
-    s = settings() if s is None else s
-    found = score_folders(s)
-    return {'folders': bool(found), 'pdfs': pdfs(shown(read()), s) if found else {},
-            'unfound': [] if found else [os.path.expanduser(f) for f in _list(s.get('score folders'), r';')]}
+    config = settings() if config is None else config
+    found = score_folders(config)
+    return {'folders': bool(found), 'pdfs': pdfs(shown(read()), config) if found else {},
+            'unfound': [] if found else [os.path.expanduser(folder) for folder in _list(config.get('score folders'), r';')]}
 
 
 def rows_for_page(rows=None):
     """The rows the page shows, each with _for (used_for's answer) and, for a canticle or responses, _slots
     (slot_titles'), so the page doesn't decide them again."""
     out = []
-    for r in shown(read() if rows is None else rows):
-        slots = slot_titles(r)
-        out.append(dict(r, _for=used_for(r), **({'_slots': slots} if slots else {})))
+    for row in shown(read() if rows is None else rows):
+        slots = slot_titles(row)
+        out.append(dict(row, _for=used_for(row), **({'_slots': slots} if slots else {})))
     return out
 
 
 def page_data():
-    s = settings()
-    return {'rows': rows_for_page(), **folder_status(s), 'pdfs': {}, 'seasons': list(SEASONS), 'formats': list(FORMATS),
+    config = settings()
+    return {'rows': rows_for_page(), **folder_status(config), 'pdfs': {}, 'seasons': list(SEASONS), 'formats': list(FORMATS),
             'links': links(), 'uses': list(USES), 'slots': list(SLOTS),
-            'where': os.path.relpath(catalog_file(s), paths.HOME).replace(os.sep, '/')
-            if catalog_file(s).startswith(paths.HOME) else catalog_file(s)}
+            'where': os.path.relpath(catalog_file(config), paths.HOME).replace(os.sep, '/')
+            if catalog_file(config).startswith(paths.HOME) else catalog_file(config)}
 
 
 def main():
-    a = sys.argv[1:]
-    if a and a[0] == 'from-record':
+    args = sys.argv[1:]
+    if args and args[0] == 'from-record':
         rows, n = from_record()
         print(f'{n} pieces added from the record -> {write(rows)}')
-    elif a and a[0] == 'scan':
-        r = scan()
-        for x in r['new']:
+    elif args and args[0] == 'scan':
+        result = scan()
+        for x in result['new']:
             print('new:    ', x['File'], '->', piece(x), f"({x['Season'] or 'any time'})")
-        for old, new in r['moved']:
+        for old, new in result['moved']:
             print('moved:  ', old, '->', new)
-        for f in r['missing']:
-            print('missing:', f)
+        for file in result['missing']:
+            print('missing:', file)
         if not score_folders():
             print('no score folders set on this computer (score folders: in parish/library/library.txt)')
     else:
         rows = read()
         for season in SEASONS + ('',):
-            these = [r for r in rows if r['Season'] == season]
+            these = [season_row for season_row in rows if season_row['Season'] == season]
             if these:
                 print(f'{season or "any time"} ({len(these)})')
-                for r in these:
-                    print('   ', piece(r), f"[{r['Format']}]" if r['Format'] else '')
+                for result in these:
+                    print('   ', piece(result), f"[{result['Format']}]" if result['Format'] else '')
         if not rows:
             print('no library yet:', catalog_file())
 

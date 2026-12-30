@@ -24,32 +24,32 @@ def read_csv(path):
     return list(csv.DictReader(open(path, encoding='utf-8'))) if os.path.exists(path) else []
 
 
-def tags(s):
-    return [t.strip() for t in re.split(r'[;,]', s or '') if t.strip()]
+def tags(text):
+    return [tag.strip() for tag in re.split(r'[;,]', text or '') if tag.strip()]
 
 
 def groups():
-    g = {}
+    families = {}
     for line in paths.read(os.path.join(ROOT, 'moods.txt')).splitlines():
         line = line.split('#', 1)[0]
         if ':' in line:
-            name, ts = line.split(':', 1)
-            for t in ts.split(','):
-                if t.strip():
-                    g[t.strip()] = name.strip()
-    return g
+            name, tag_list = line.split(':', 1)
+            for tag in tag_list.split(','):
+                if tag.strip():
+                    families[tag.strip()] = name.strip()
+    return families
 
 
-def score(text_tags, chant_tags, G):
-    s, hits = 0.0, []
-    for i, t in enumerate(text_tags):
-        w = 1.0 if i == 0 else 0.75
-        if t in chant_tags:
-            s += w
-            hits.append(t)
-        elif any(G.get(c) and G.get(c) == G.get(t) for c in chant_tags):
-            s += 0.4 * w
-    return (s / len(text_tags) if text_tags else 0), hits
+def score(text_tags, chant_tags, families):
+    points, hits = 0.0, []
+    for i, tag in enumerate(text_tags):
+        weight = 1.0 if i == 0 else 0.75
+        if tag in chant_tags:
+            points += weight
+            hits.append(tag)
+        elif any(families.get(chant_tag) and families.get(chant_tag) == families.get(tag) for chant_tag in chant_tags):
+            points += 0.4 * weight
+    return (points / len(text_tags) if text_tags else 0), hits
 
 
 def history():
@@ -57,55 +57,55 @@ def history():
     for path in sorted(os.listdir(paths.SUNDAYS)) if os.path.isdir(paths.SUNDAYS) else []:
         if path.endswith('.txt') and not path.startswith('_'):
             try:
-                s = build.parse_sunday(os.path.join(paths.SUNDAYS, path))
-                for item in s['items']:
+                sunday = build.parse_sunday(os.path.join(paths.SUNDAYS, path))
+                for item in sunday['items']:
                     for name, _ in item['chants']:
                         if name in ('???', '?'):
                             continue
-                        rows.append({'date': s['date'], 'chant': name, 'text': item['spec']})
+                        rows.append({'date': sunday['date'], 'chant': name, 'text': item['spec']})
             except SystemExit:
                 pass
-    for r in rows:                    # 'Turle-2 down 2', and 'Turle-5' (a copy of it), are Turle-2
-        if r.get('chant') and not r['chant'].startswith('tone:'):
-            r['chant'] = paths.split_chant(r['chant'])[0]
+    for row in rows:                    # 'Turle-2 down 2', and 'Turle-5' (a copy of it), are Turle-2
+        if row.get('chant') and not row['chant'].startswith('tone:'):
+            row['chant'] = paths.split_chant(row['chant'])[0]
     return rows
 
 
 def text_moods(text_ids, verses):
     """Mood tags of the sections of these texts that overlap the verses being sung."""
     out = []
-    for r in read_csv(os.path.join(ROOT, 'texts', 'moods.csv')):
-        if r['text'] not in text_ids:
+    for row in read_csv(os.path.join(ROOT, 'texts', 'moods.csv')):
+        if row['text'] not in text_ids:
             continue
-        if r['verses'] != 'all' and verses is not None:
-            lo, _, hi = r['verses'].partition('-')
-            rng = range(int(lo), int(hi or lo) + 1)
-            if not any(v in rng for v in verses):
+        if row['verses'] != 'all' and verses is not None:
+            first, _, last = row['verses'].partition('-')
+            rng = range(int(first), int(last or first) + 1)
+            if not any(verse in rng for verse in verses):
                 continue
-        for t in tags(r['mood']):
-            if t not in out:
-                out.append(t)
+        for tag in tags(row['mood']):
+            if tag not in out:
+                out.append(tag)
     return out
 
 
 def suggest(spec, date, n=8):
     segs = build.resolve(spec)
-    ids = [os.path.basename(p)[:-4] for p, _ in segs]
-    verses = None if any(t is None for _, t in segs) else [v for _, t in segs for v in t]
+    ids = [os.path.basename(path)[:-4] for path, _ in segs]
+    verses = None if any(verse_list is None for _, verse_list in segs) else [verse for _, verse_list in segs for verse in verse_list]
     mood = text_moods(ids, verses)
-    G = groups()
+    families = groups()
     hist = history()
-    recent = {h['chant'] for h in hist
-              if h['date'][:10] >= (date - dt.timedelta(weeks=RECENT_WEEKS)).isoformat() and h['date'][:10] < date.isoformat()}
+    recent = {entry['chant'] for entry in hist
+              if entry['date'][:10] >= (date - dt.timedelta(weeks=RECENT_WEEKS)).isoformat() and entry['date'][:10] < date.isoformat()}
     last = {}
-    for h in hist:
-        last[h['chant']] = max(last.get(h['chant'], ''), h['date'][:10])
+    for entry in hist:
+        last[entry['chant']] = max(last.get(entry['chant'], ''), entry['date'][:10])
     out = []
-    for c in paths.catalog():
-        s, hits = score(mood, tags(c.get('Mood')), G)
-        if s > 0 and c['Chant'] not in recent:
-            r = int(c['Rating']) if (c.get('Rating') or '').isdigit() else 0
-            out.append((s, r, last.get(c['Chant'], ''), c, hits))
+    for chant in paths.catalog():
+        points, hits = score(mood, tags(chant.get('Mood')), families)
+        if points > 0 and chant['Chant'] not in recent:
+            rating = int(chant['Rating']) if (chant.get('Rating') or '').isdigit() else 0
+            out.append((points, rating, last.get(chant['Chant'], ''), chant, hits))
     out.sort(key=lambda x: (-x[0], -x[1], x[2]))
     return mood, out[:n], recent
 
@@ -116,71 +116,71 @@ def service_lines(date, service_name=None):
     import service
     order = service.order_name(service_name, service.day_label(date))
     _, have = service.planned(date)
-    have = dict((k, v) for k, v in have if k not in ('also', 'note'))
+    have = dict((key, value) for key, value in have if key not in ('also', 'note'))
     _, prev = service.previous_service_music(date, order)
     out = ['', f'# The rest of the service ({order})']
-    pad = lambda k: (k + ':').ljust(max(11, len(k) + 2))
+    pad = lambda key: (key + ':').ljust(max(11, len(key) + 2))
     out.append(pad('organist') + have.get('organist', ''))
-    for s in service.slots(order):
-        v = have.get(s['key']) or (prev.get(s['key'], '') if s['kind'] == 'service' else '')
-        if v or not s['optional']:
-            out.append(pad(s['key']) + v)
+    for slot in service.slots(order):
+        value = have.get(slot['key']) or (prev.get(slot['key'], '') if slot['kind'] == 'service' else '')
+        if value or not slot['optional']:
+            out.append(pad(slot['key']) + value)
     return out
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('date')
-    ap.add_argument('--track', type=int, choices=(1, 2), default=DEFAULT_TRACK)
-    ap.add_argument('--show', action='store_true')
-    ap.add_argument('--force', action='store_true', help='overwrite an existing file')
-    args = ap.parse_args()
-    d = dt.date.fromisoformat(args.date)
-    a = lectionary.appointed(d)
-    if not a['psalm']:
-        raise SystemExit(f"{d}: {a['label']} (Year {a['year']}): no psalm in reference/rcl_psalms.csv; write the file by hand")
-    psalm, alts = a['psalm'], list(a['alt'])
-    if a['key'] and a['key'].startswith('proper') and alts and args.track == 2:
-        psalm, alts = alts[0], [a['psalm']] + alts[1:]
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('date')
+    parser.add_argument('--track', type=int, choices=(1, 2), default=DEFAULT_TRACK)
+    parser.add_argument('--show', action='store_true')
+    parser.add_argument('--force', action='store_true', help='overwrite an existing file')
+    args = parser.parse_args()
+    day = dt.date.fromisoformat(args.date)
+    appointed = lectionary.appointed(day)
+    if not appointed['psalm']:
+        raise SystemExit(f"{day}: {appointed['label']} (Year {appointed['year']}): no psalm in reference/rcl_psalms.csv; write the file by hand")
+    psalm, alts = appointed['psalm'], list(appointed['alt'])
+    if appointed['key'] and appointed['key'].startswith('proper') and alts and args.track == 2:
+        psalm, alts = alts[0], [appointed['psalm']] + alts[1:]
     spec = psalm.replace('Psalm ', '').replace('Ps. ', '')
-    lines = [f"# {a['label']}, Year {a['year']}" + (f" (Track {args.track})" if a['key'] and a['key'].startswith('proper') else ''),
-             f"date:    {d.isoformat()}"]
-    if a['key'] in ('ash_wednesday', 'good_friday', 'maundy_thursday', 'easter_vigil'):
-        name = service.order_name(None, a['label'])                    # its order of service, by name
-        lines.append(f"service: {name if name != next(iter(service.ORDERS)) else a['label']}")
+    lines = [f"# {appointed['label']}, Year {appointed['year']}" + (f" (Track {args.track})" if appointed['key'] and appointed['key'].startswith('proper') else ''),
+             f"date:    {day.isoformat()}"]
+    if appointed['key'] in ('ash_wednesday', 'good_friday', 'maundy_thursday', 'easter_vigil'):
+        name = service.order_name(None, appointed['label'])                    # its order of service, by name
+        lines.append(f"service: {name if name != next(iter(service.ORDERS)) else appointed['label']}")
     skipped = []
     cands = [spec] + [x for x in alts]
     chosen = None
-    for c in cands:
-        c = c.replace('Ps. ', '').strip()
+    for candidate in cands:
+        candidate = candidate.replace('Ps. ', '').strip()
         try:
-            build.resolve(c)
-            chosen = c
+            build.resolve(candidate)
+            chosen = candidate
             break
-        except SystemExit as e:
-            skipped.append((c, str(e)))
+        except SystemExit as error:
+            skipped.append((candidate, str(error)))
     if chosen is None:
         mood, sugg, recent = [], [], set()
         lines.append(f'psalm:   {spec}        # no text for any of the appointed psalms yet')
     else:
-        mood, sugg, recent = suggest(chosen, d)
+        mood, sugg, recent = suggest(chosen, day)
         note = ''
         if re.search(r'\d[a-d]\b', chosen):
             note = '        # a/b/c = part of a verse only; the whole verse is printed'
         lines.append(f'psalm:   {chosen}{note}')
-        for c, why in skipped:
-            lines.append(f'#   (appointed first: {c}, which is not in the library yet)')
+        for candidate, why in skipped:
+            lines.append(f'#   (appointed first: {candidate}, which is not in the library yet)')
     alts = [x for x in cands if x.replace('Ps. ', '').strip() != chosen]
     if alts:
         lines.append('#   or:  ' + '   or  '.join(alts))
     lines.append('chant:   ???                       # pick one; ideas below')
-    lines += service_lines(d.isoformat(), next((l.split(':', 1)[1].strip() for l in lines if l.startswith('service:')), None))
+    lines += service_lines(day.isoformat(), next((line.split(':', 1)[1].strip() for line in lines if line.startswith('service:')), None))
     lines.append('')
     if sugg:
         lines.append(f"# Chants whose moods match ({', '.join(mood)}), leaving out ones used in the last {RECENT_WEEKS} weeks:")
-        for s, r, last, c, hits in sugg:
-            lines.append(f"#   {c['Chant']:<16} {c['Key']} {c['Mode'].lower():<6} {c['Single/Double'].lower():<7} "
-                         f"{'★' * r:<5} shares: {', '.join(hits) or 'same family'}   last used: {last or 'never'}")
+        for points, rating, last, candidate, hits in sugg:
+            lines.append(f"#   {candidate['Chant']:<16} {candidate['Key']} {candidate['Mode'].lower():<6} {candidate['Single/Double'].lower():<7} "
+                         f"{'★' * rating:<5} shares: {', '.join(hits) or 'same family'}   last used: {last or 'never'}")
     else:
         lines.append(f"# Text moods: {', '.join(mood) or 'none'}. No chant matches yet: give chants mood tags in the browser.")
     text = '\n'.join(lines) + '\n'
@@ -188,7 +188,7 @@ def main():
         print(text)
         return
     os.makedirs(paths.SUNDAYS, exist_ok=True)
-    out = os.path.join(paths.SUNDAYS, d.isoformat() + '.txt')
+    out = os.path.join(paths.SUNDAYS, day.isoformat() + '.txt')
     if os.path.exists(out) and not args.force:
         raise SystemExit(f'{os.path.relpath(out)} already exists (use --force to replace it)')
     open(out, 'w', encoding='utf-8').write(text)

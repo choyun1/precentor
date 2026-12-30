@@ -35,8 +35,8 @@ SMALLCAPS = ('LORD', 'GOD', 'YAHWEH')
 # ---------------------------------------------------------------- parsing .txt
 def load(path):
     """parse() of a text file."""
-    with open(path, encoding='utf-8') as fh:
-        return parse(fh.read())
+    with open(path, encoding='utf-8') as file:
+        return parse(file.read())
 
 
 def parse(text):
@@ -51,14 +51,14 @@ def parse(text):
             comments.append(line.lstrip()[1:].strip())
             continue
         if title is None:
-            t, _, l = line.partition('|')
-            title, latin = t.strip(), l.strip() or None
+            title_part, _, latin_part = line.partition('|')
+            title, latin = title_part.strip(), latin_part.strip() or None
             continue
-        m = re.match(r'^\s*(†)?\s*(\d+)\s+(.*)$', line)
-        if m and (cur is None or not line.startswith(' ')):
-            cur = {'n': int(m.group(2)), 'dagger': bool(m.group(1)), 'lines': [], 'seen_star': False}
+        match = re.match(r'^\s*(†)?\s*(\d+)\s+(.*)$', line)
+        if match and (cur is None or not line.startswith(' ')):
+            cur = {'n': int(match.group(2)), 'dagger': bool(match.group(1)), 'lines': [], 'seen_star': False}
             verses.append(cur)
-            body = m.group(3)
+            body = match.group(3)
         else:
             if cur is None:
                 raise ValueError(f'text before first verse: {line!r}')
@@ -70,23 +70,23 @@ def parse(text):
         cur['lines'].append({'text': body.strip(), 'half': half, 'wrap': wrap})
         if re.search(r'(^|\s)\*(\s|$)', body):
             cur['seen_star'] = True
-    for v in verses:
-        v.pop('seen_star')
+    for verse in verses:
+        verse.pop('seen_star')
     return {'title': title, 'latin': latin, 'comments': comments, 'verses': verses}
 
 
 def write(doc):
     out = [doc['title'] + (f" | {doc['latin']}" if doc.get('latin') else '')]
-    out += ['% ' + c for c in doc.get('comments', [])]
-    for v in doc['verses']:
+    out += ['% ' + comment for comment in doc.get('comments', [])]
+    for verse in doc['verses']:
         out.append('')
-        num = ('†' if v['dagger'] else '') + str(v['n'])
-        for i, ln in enumerate(v['lines']):
-            t = ('+ ' if ln['wrap'] else '') + ln['text']
+        num = ('†' if verse['dagger'] else '') + str(verse['n'])
+        for i, line in enumerate(verse['lines']):
+            text = ('+ ' if line['wrap'] else '') + line['text']
             if i == 0:
-                out.append(f'{num:<4}{t}' if len(num) < 4 else f'{num} {t}')
+                out.append(f'{num:<4}{text}' if len(num) < 4 else f'{num} {text}')
             else:
-                out.append(('    ' if ln['half'] == 1 else '      ') + t)
+                out.append(('    ' if line['half'] == 1 else '      ') + text)
     return '\n'.join(out) + '\n'
 
 
@@ -96,22 +96,22 @@ MACRO = {'LORD': 'LORD', 'LCOM': 'LORD,', 'LDOT': 'LORD.', 'LEXC': 'LORD!', 'LQU
          'LDOTQUO': 'LORD."', 'LDTQ': 'LORD."', 'GCM': 'GOD,'}
 
 
-def _brace_end(s, i):
-    d = 0
-    for j in range(i, len(s)):
-        if s[j] == '{':
-            d += 1
-        elif s[j] == '}':
-            d -= 1
-            if d == 0:
+def _brace_end(text, i):
+    depth = 0
+    for j in range(i, len(text)):
+        if text[j] == '{':
+            depth += 1
+        elif text[j] == '}':
+            depth -= 1
+            if depth == 0:
                 return j
-    return len(s)
+    return len(text)
 
 
 def _columns(src):
     out, started = [], False
-    for m in re.finditer(r'\\markup\s*\{\s*(?:\\override\s+#\([^)]*\)\s*)?\\column\s*\{', src):
-        body = src[m.end():_brace_end(src, m.end() - 1)]
+    for match in re.finditer(r'\\markup\s*\{\s*(?:\\override\s+#\([^)]*\)\s*)?\\column\s*\{', src):
+        body = src[match.end():_brace_end(src, match.end() - 1)]
         if '\\fontsize #4' in body:
             started = True
         if started:
@@ -120,32 +120,32 @@ def _columns(src):
 
 
 def _lines(body):
-    for m in re.finditer(r'\\line\s*\{', body):
-        yield body[m.end():_brace_end(body, m.end() - 1)]
+    for match in re.finditer(r'\\line\s*\{', body):
+        yield body[match.end():_brace_end(body, match.end() - 1)]
 
 
-def _ly_to_plain(s):
+def _ly_to_plain(text):
     """One \\line body (after the layout prefix) -> plain pointed text."""
-    s = re.sub(r'\{\\small\s+([^}]*)\}', r'\1', s)
-    s = re.sub(r'\\bold\s*\{\\(L[A-Z]+|GCM)\}', lambda m: '=\\' + m.group(1), s)
-    s = re.sub(r'\\bold\s*\{([^{}]*)\}', lambda m: '=' + m.group(1).strip().replace(' ', ' ='), s)
-    s = re.sub(r'\\bold\s+', '=', s)
-    s = re.sub(r'\\concat\s*\{([^{}]*)\}', lambda m: re.sub(r'\\hspace\s*#-?[\d.]+', '', m.group(1)).replace(' ', '\u0000'), s)  # glue
-    s = re.sub(r'\\hspace\s*#-?[\d.]+', ' ', s)
-    s = re.sub(r'\\(L[A-Z]+|GCM)\b', lambda m: MACRO[m.group(1)], s)
-    s = s.replace('\\dot', ' . ')
-    s = s.replace("''", '"')
-    s = s.replace('\u0000', '')
-    s = re.sub(r'\s+', ' ', s).strip()
-    s = re.sub(r'\s+([,;:!?])', r'\1', s)           # "LORD ," (kerned in the source) -> "LORD,"
-    s = re.sub(r'([^\s*])\*(?=\s|$)', r'\1 *', s)       # "LORD,*" -> "LORD, *"
-    s = re.sub(r'(\S)\|', r'\1 |', s)
-    s = re.sub(r'\|(\S)', r'| \1', s)
+    text = re.sub(r'\{\\small\s+([^}]*)\}', r'\1', text)
+    text = re.sub(r'\\bold\s*\{\\(L[A-Z]+|GCM)\}', lambda match: '=\\' + match.group(1), text)
+    text = re.sub(r'\\bold\s*\{([^{}]*)\}', lambda match: '=' + match.group(1).strip().replace(' ', ' ='), text)
+    text = re.sub(r'\\bold\s+', '=', text)
+    text = re.sub(r'\\concat\s*\{([^{}]*)\}', lambda match: re.sub(r'\\hspace\s*#-?[\d.]+', '', match.group(1)).replace(' ', '\u0000'), text)  # glue
+    text = re.sub(r'\\hspace\s*#-?[\d.]+', ' ', text)
+    text = re.sub(r'\\(L[A-Z]+|GCM)\b', lambda match: MACRO[match.group(1)], text)
+    text = text.replace('\\dot', ' . ')
+    text = text.replace("''", '"')
+    text = text.replace('\u0000', '')
+    text = re.sub(r'\s+', ' ', text).strip()
+    text = re.sub(r'\s+([,;:!?])', r'\1', text)           # "LORD ," (kerned in the source) -> "LORD,"
+    text = re.sub(r'([^\s*])\*(?=\s|$)', r'\1 *', text)       # "LORD,*" -> "LORD, *"
+    text = re.sub(r'(\S)\|', r'\1 |', text)
+    text = re.sub(r'\|(\S)', r'| \1', text)
     # lone quote marks (left by hand-kerning in the source) attach to their word
-    toks = s.split(' ')
+    toks = text.split(' ')
     out = []
-    for i, t in enumerate(toks):
-        if t == '"':
+    for i, token in enumerate(toks):
+        if token == '"':
             nxt = toks[i + 1] if i + 1 < len(toks) else None
             prev = out[-1] if out else None
             if nxt is None or nxt == '|' or (prev and prev not in ('|', '.') and re.search(r'[.,;:!?]$', prev)):
@@ -154,7 +154,7 @@ def _ly_to_plain(s):
                     continue
             toks[i + 1] = '"' + nxt if nxt else nxt
             continue
-        out.append(t)
+        out.append(token)
     return ' '.join(out)
 
 
@@ -162,26 +162,26 @@ def from_ly(src):
     body = _columns(src)
     title = latin = None
     verses, cur, star = [], None, False
-    for ln in _lines(body):
-        if '\\fontsize #4' in ln:
-            t = re.search(r'\\fontsize #4\s*\{([^}]*)\}', ln)
-            l = re.search(r'\\italic\s*\{([^}]*)\}', ln)
-            title, latin = t.group(1).strip(), (l.group(1).strip() if l else None)
+    for line in _lines(body):
+        if '\\fontsize #4' in line:
+            number_text = re.search(r'\\fontsize #4\s*\{([^}]*)\}', line)
+            italic = re.search(r'\\italic\s*\{([^}]*)\}', line)
+            title, latin = number_text.group(1).strip(), (italic.group(1).strip() if italic else None)
             continue
-        if re.search(r'\\italic\s*"', ln) and '|' not in ln:     # composer credit line in Sunday files
+        if re.search(r'\\italic\s*"', line) and '|' not in line:     # composer credit line in Sunday files
             continue
-        m = re.match(r'^\s*\\tab\s*(\\cross\s*)?(?:\\hspace\s*#(-?[\d.]+)\s*)?(\d+)\s+\\hspace\s*#[\d.]+\s*(.*)$', ln, re.S)
-        if m:
-            cur = {'n': int(m.group(3)), 'dagger': bool(m.group(1)), 'lines': []}
+        match = re.match(r'^\s*\\tab\s*(\\cross\s*)?(?:\\hspace\s*#(-?[\d.]+)\s*)?(\d+)\s+\\hspace\s*#[\d.]+\s*(.*)$', line, re.S)
+        if match:
+            cur = {'n': int(match.group(3)), 'dagger': bool(match.group(1)), 'lines': []}
             verses.append(cur)
             star = False
-            rest, indent = m.group(4), None
+            rest, indent = match.group(4), None
         else:
-            m2 = re.match(r'^\s*\\tab\s*(?:\\hspace\s*#(-?[\d.]+))?\s*(.*)$', ln, re.S)
-            if not m2 or cur is None:
+            continuation = re.match(r'^\s*\\tab\s*(?:\\hspace\s*#(-?[\d.]+))?\s*(.*)$', line, re.S)
+            if not continuation or cur is None:
                 continue
-            indent = float(m2.group(1)) if m2.group(1) else 0
-            rest = m2.group(2)
+            indent = float(continuation.group(1)) if continuation.group(1) else 0
+            rest = continuation.group(2)
         text = _ly_to_plain(rest)
         if not text:
             continue

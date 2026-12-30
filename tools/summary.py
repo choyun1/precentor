@@ -22,32 +22,32 @@ def label(order, key, value):
     """A line's label from the order of service: 'Offertory {hymn|anthem}' -> 'Offertory hymn' for a hymn."""
     if key == 'also':
         return 'Also'
-    s = service.slot(order, key) or next((x for o in service.ORDERS.values() for x in o if x['key'] == key), None)
-    text = s['label'] if s else key.title()
+    slot = service.slot(order, key) or next((x for order_slots in service.ORDERS.values() for x in order_slots if x['key'] == key), None)
+    text = slot['label'] if slot else key.title()
     return re.sub(r'\{hymn\|anthem\}', 'hymn' if service.hymns(value) else 'anthem', text).strip()
 
 
 def piece(order, key, value):
     """A line's value: hymn numbers with their titles, a piece's parts (|) joined."""
-    s = service.slot(order, key)
-    if not s or s['kind'] not in ('music', 'lesson'):
-        hs = service.hymns(value)
-        if hs:
-            return '; '.join(service.hymn_text(h, show_book=h['book'] != 'EH1982') for h in hs)
-    return ' — '.join(p.strip() for p in value.split('|') if p.strip())
+    slot = service.slot(order, key)
+    if not slot or slot['kind'] not in ('music', 'lesson'):
+        hymns = service.hymns(value)
+        if hymns:
+            return '; '.join(service.hymn_text(hymn, show_book=hymn['book'] != 'EH1982') for hymn in hymns)
+    return ' — '.join(part.strip() for part in value.split('|') if part.strip())
 
 
 def day_name(date):
     try:
-        a = lectionary.appointed(dt.date.fromisoformat(date))
-        return f"{a['label']}, Year {a['year']}" if a.get('key') else ''
+        appointed = lectionary.appointed(dt.date.fromisoformat(date))
+        return f"{appointed['label']}, Year {appointed['year']}" if appointed.get('key') else ''
     except Exception:
         return ''
 
 
 def nice_date(date):
-    d = dt.date.fromisoformat(date)
-    return f"{d:%A}, {d:%B} {d.day}, {d.year}"
+    day = dt.date.fromisoformat(date)
+    return f"{day:%A}, {day:%B} {day.day}, {day.year}"
 
 
 def line(name, value):
@@ -60,48 +60,48 @@ def summary(start=None, everything=False, today=None):
     today = today or dt.date.today().isoformat()
     start = None if everything else (start or today)
     hide = service.NOT_MUSIC - {'organist', 'note'}          # a plugin's own lines (the email, the spreadsheet)
-    shown = [e for e in service.all_services(refresh=True)
-             if e['source'] == 'file' and (start is None or e['date'] >= start)]
+    shown = [entry for entry in service.all_services(refresh=True)
+             if entry['source'] == 'file' and (start is None or entry['date'] >= start)]
     parish = lectionary.PARISH.get('name', '')
     head = (f"{parish}: " if parish else '') + ('every service planned' if start is None
                                                 else 'services planned from ' + nice_date(start))
     out = [head, f"(from the Service planner, {nice_date(today)})", '']
     if not shown:
         out.append('Nothing planned yet.')
-    for e in shown:
-        order, title = e['order'], nice_date(e['date'])
-        extra = e['name'][len(e['date']):].strip('-_ ')                # 2026-12-24-midnight -> midnight
-        out.append(' · '.join(x for x in (title + (f' ({extra})' if extra else ''), day_name(e['date']), order) if x))
-        for spec, chants in e.get('psalms', []):
+    for entry in shown:
+        order, title = entry['order'], nice_date(entry['date'])
+        extra = entry['name'][len(entry['date']):].strip('-_ ')                # 2026-12-24-midnight -> midnight
+        out.append(' · '.join(x for x in (title + (f' ({extra})' if extra else ''), day_name(entry['date']), order) if x))
+        for spec, chants in entry.get('psalms', []):
             what = ('Psalm ' + spec) if spec[:1].isdigit() else spec
-            ch = ', '.join(c.replace('tone:', 'Tone ').replace('tone ', 'Tone ') for c in chants)
-            out.append(line('Psalm', what + (f' ({ch})' if ch else '')))
+            chant_names = ', '.join(chant.replace('tone:', 'Tone ').replace('tone ', 'Tone ') for chant in chants)
+            out.append(line('Psalm', what + (f' ({chant_names})' if chant_names else '')))
         notes = []
-        for k, v in e['items']:
-            if k in hide:
+        for key, value in entry['items']:
+            if key in hide:
                 continue
-            if k == 'note':
-                notes.append(v)
-            elif k == 'organist':
-                out.append(line('Organist', v))
+            if key == 'note':
+                notes.append(value)
+            elif key == 'organist':
+                out.append(line('Organist', value))
             else:
-                out.append(line(label(order, k, v), piece(order, k, v)))
+                out.append(line(label(order, key, value), piece(order, key, value)))
         out += [line('Note', n) for n in notes]
         out.append('')
     return '\n'.join(out).rstrip() + '\n'
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--from', dest='start', help='the first date (YYYY-MM-DD); default today')
-    ap.add_argument('--all', action='store_true', help='every service with a Sunday file')
-    ap.add_argument('-o', '--out', help='write it to this file')
-    a = ap.parse_args()
-    text = summary(a.start, a.all)
-    if a.out:
-        with open(a.out, 'w', encoding='utf-8') as fh:
-            fh.write(text)
-        print('-> ' + a.out)
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--from', dest='start', help='the first date (YYYY-MM-DD); default today')
+    parser.add_argument('--all', action='store_true', help='every service with a Sunday file')
+    parser.add_argument('-o', '--out', help='write it to this file')
+    args = parser.parse_args()
+    text = summary(args.start, args.all)
+    if args.out:
+        with open(args.out, 'w', encoding='utf-8') as file:
+            file.write(text)
+        print('-> ' + args.out)
     else:
         sys.stdout.write(text)
 

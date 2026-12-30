@@ -18,7 +18,7 @@ import pointed, paths      # noqa: E402
 def main():
     args = sys.argv[1:]
     to_stdout, force = '--stdout' in args, '--force' in args
-    files = [a for a in args if not a.startswith('--')]
+    files = [arg for arg in args if not arg.startswith('--')]
     if not files:
         raise SystemExit(__doc__)
     if not to_stdout and not paths.PARISH:

@@ -56,15 +56,15 @@ class AgainstPythonLy(unittest.TestCase):
     def ly_relative(absolute):
         doc = ly.document.Document('{ ' + absolute + ' }')
         ly.pitch.abs2rel.abs2rel(ly.document.Cursor(doc))
-        m = re.match(r"^\\relative\s+(\S+)\s*\{(.*)\}\s*$", doc.plaintext().strip(), re.S)
-        return m.group(1), m.group(2).strip()
+        match = re.match(r"^\\relative\s+(\S+)\s*\{(.*)\}\s*$", doc.plaintext().strip(), re.S)
+        return match.group(1), match.group(2).strip()
 
     def test_every_chant_file(self):
         files = glob.glob(os.path.join(ROOT, 'chants', '*.ly')) + glob.glob(os.path.join(ROOT, 'parish', 'chants', '*.ly'))
         self.assertTrue(files)
         for path in files:
-            with open(path, encoding='utf-8') as fh:
-                text = fh.read()
+            with open(path, encoding='utf-8') as file:
+                text = file.read()
             with self.subTest(path=os.path.basename(path)):
                 absolute = relative.to_absolute(text)
                 self.assertEqual(absolute, self.ly_absolute(text))
@@ -91,7 +91,7 @@ class AgainstPythonLy(unittest.TestCase):
             with self.subTest(phrase=phrase, start=start):
                 text = 'x = \\relative ' + start + ' { ' + phrase + ' }'
                 self.assertEqual(relative.to_absolute(text), self.ly_absolute(text))
-                if any(relative._is_note(w) for w in re.findall(r"[a-z]+[',]*", phrase)):
+                if any(relative._is_note(word) for word in re.findall(r"[a-z]+[',]*", phrase)):
                     absolute = relative.to_absolute(text)[len('x = { '):-len(' }')]
                     start2, music = relative.to_relative(absolute)
                     self.assertEqual((start2, music.strip()), self.ly_relative(absolute))

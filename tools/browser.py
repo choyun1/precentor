@@ -20,8 +20,8 @@ SITE = paths.SITE
 def read_csv(path):
     if not os.path.exists(path):
         return []
-    with open(path, encoding='utf-8', newline='') as fh:
-        return list(csv.DictReader(fh))
+    with open(path, encoding='utf-8', newline='') as file:
+        return list(csv.DictReader(file))
 
 
 def vocabulary():
@@ -29,35 +29,35 @@ def vocabulary():
     for line in paths.read(os.path.join(ROOT, 'moods.txt')).splitlines():
         line = line.split('#', 1)[0].strip()
         if ':' in line:
-            g, tags = line.split(':', 1)
-            groups.append({'group': g.strip(), 'tags': [t.strip() for t in tags.split(',') if t.strip()]})
+            group, tags = line.split(':', 1)
+            groups.append({'group': group.strip(), 'tags': [tag.strip() for tag in tags.split(',') if tag.strip()]})
     return groups
 
 
-def tags(s):
-    return [t.strip() for t in re.split(r'[;,]', s or '') if t.strip()]
+def tags(text):
+    return [tag.strip() for tag in re.split(r'[;,]', text or '') if tag.strip()]
 
 
 # ------------------------------------------------------------- notation
-def draw(exe, name, out_png, c=None):
-    """The picture of a chant for the browser (c: the chant already read, e.g. edited or transposed)."""
-    c = c or build.read_chant(name)
-    defs, score = build.prefixed(c, 'ch')
-    m = re.search(r'\\score\s*\{', score)
-    score = score[m.start():build._brace_block(score, m.end() - 1)]      # the bare score, without the centring markup
+def draw(exe, name, out_png, chant=None):
+    """The picture of a chant for the browser (chant: the chant already read, e.g. edited or transposed)."""
+    chant = chant or build.read_chant(name)
+    defs, score = build.prefixed(chant, 'ch')
+    match = re.search(r'\\score\s*\{', score)
+    score = score[match.start():build._brace_block(score, match.end() - 1)]      # the bare score, without the centring markup
     tmp = tempfile.mkdtemp()
     ly = os.path.join(tmp, 'c.ly')
     open(ly, 'w', encoding='utf-8').write('\n'.join([
         '\\version "2.24.0"', '\\paper { indent = 0 paper-width = 320\\mm line-width = 300\\mm ragged-right = ##t }',
         '\\header { tagline = ##f }', defs, score]) + '\n')
-    r = subprocess.run([exe, '--png', '-dcrop', '-dresolution=220', '-dno-point-and-click', '-o', os.path.join(tmp, 'c'), ly],
+    result = subprocess.run([exe, '--png', '-dcrop', '-dresolution=220', '-dno-point-and-click', '-o', os.path.join(tmp, 'c'), ly],
                        capture_output=True, text=True)
     src = os.path.join(tmp, 'c.cropped.png')
-    ok = r.returncode == 0 and os.path.exists(src)
+    ok = result.returncode == 0 and os.path.exists(src)
     if ok:
         shutil.copy(src, out_png)
     else:
-        sys.stderr.write(f'  could not draw {name}\n{r.stderr[-600:]}\n')
+        sys.stderr.write(f'  could not draw {name}\n{result.stderr[-600:]}\n')
     shutil.rmtree(tmp)
     return ok
 
@@ -73,55 +73,55 @@ def needs_drawing(name, redraw=False):
 
 
 # ------------------------------------------------------------- history
-def verse_span(vs):
+def verse_span(verses):
     """[1, 2, ..., 10, 22] -> '1-10, 22': the verses sung, gaps and all."""
     runs = []
-    for n in vs:
+    for n in verses:
         if runs and n == runs[-1][1] + 1:
             runs[-1][1] = n
         else:
             runs.append([n, n])
-    return ', '.join(f'{a}-{b}' if a != b else str(a) for a, b in runs)
+    return ', '.join(f'{first}-{last}' if first != last else str(first) for first, last in runs)
 
 
 def history():
     rows, filed = [], set()                     # filed: the dates a Sunday file speaks for, sung or not
     for path in sorted(glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt'))):
         try:
-            s = build.parse_sunday(path)
-            if s['date']:
-                filed.add(s['date'][:10])
-            if not s['sung'] or not s['date']:
+            sunday = build.parse_sunday(path)
+            if sunday['date']:
+                filed.add(sunday['date'][:10])
+            if not sunday['sung'] or not sunday['date']:
                 continue
-            if not s['choir']:                      # no choir: the psalms, said, with no chant
-                for it in s['items']:
-                    for path_, take in build.resolve(it['spec']):
-                        vs = take or [v['n'] for v in pointed.load(path_)['verses']]
-                        rows.append({'date': s['date'], 'text': os.path.basename(path_)[:-4], 'chant': '', 'source': 'new',
-                                     'verses': verse_span(vs), 'note': 'no choir that week'})
+            if not sunday['choir']:                      # no choir: the psalms, said, with no chant
+                for item in sunday['items']:
+                    for path_, take in build.resolve(item['spec']):
+                        verses = take or [verse['n'] for verse in pointed.load(path_)['verses']]
+                        rows.append({'date': sunday['date'], 'text': os.path.basename(path_)[:-4], 'chant': '', 'source': 'new',
+                                     'verses': verse_span(verses), 'note': 'no choir that week'})
                 continue
-            for ps in build.plan(s):
-                name = ps['id']
-                for sec in ps['sections']:
+            for plan in build.plan(sunday):
+                name = plan['id']
+                for sec in plan['sections']:
                     if sec['chant'] in ('???', '?', ''):
                         continue
-                    rows.append({'date': s['date'], 'text': name, 'verses': verse_span([v['n'] for v in sec['verses']]), 'chant': sec['chant'],
-                                 'note': s['service'] if s['service'] != 'Eucharist' else '', 'source': 'new'})
-        except SystemExit as e:
-            sys.stderr.write(f'  skipped {os.path.basename(path)}: {e}\n')
+                    rows.append({'date': sunday['date'], 'text': name, 'verses': verse_span([verse['n'] for verse in sec['verses']]), 'chant': sec['chant'],
+                                 'note': sunday['service'] if sunday['service'] != 'Eucharist' else '', 'source': 'new'})
+        except SystemExit as error:
+            sys.stderr.write(f'  skipped {os.path.basename(path)}: {error}\n')
     # a Sunday's file speaks for it: the old record (frozen on the day the files took over) and the imported
     # schedule fill in only the dates without one (an unsung file waits under "Past Sundays not yet confirmed")
-    legacy = [dict(r, source='legacy') for r in read_csv(paths.LEGACY_HISTORY) if r['date'][:10] not in filed]
+    legacy = [dict(legacy_row, source='legacy') for legacy_row in read_csv(paths.LEGACY_HISTORY) if legacy_row['date'][:10] not in filed]
     rows = legacy + rows
-    rows += schedule_history(filed | {r['date'][:10] for r in rows})
-    for r in rows:                            # one name per chant: 'Turle-5' was Turle-2 a tone down
-        c = r.get('chant') or ''
-        if c and not c.startswith('tone:') and c not in ('?', '???'):
-            base, shift = paths.split_chant(c)
+    rows += schedule_history(filed | {legacy_row['date'][:10] for legacy_row in rows})
+    for row in rows:                            # one name per chant: 'Turle-5' was Turle-2 a tone down
+        chant = row.get('chant') or ''
+        if chant and not chant.startswith('tone:') and chant not in ('?', '???'):
+            base, shift = paths.split_chant(chant)
             if shift:
-                r['shift'] = shift
-            r['chant'] = base
-    rows.sort(key=lambda r: r['date'])
+                row['shift'] = shift
+            row['chant'] = base
+    rows.sort(key=lambda row: row['date'])
     return rows
 
 
@@ -130,19 +130,19 @@ def acp_numbers():
     with ACP Psalm '1, 50, 80' gives 1 -> Psalm 1, 107 -> 50, 181 -> 80. The parts of one psalm count once
     ('37-1, 37-2'); where the numbers and psalms don't then pair up, only the first number is taken (no guessing)."""
     out = {}
-    for r in paths.catalog() + [dict(r, Chant=r['Alias'], **{'ACP Psalm': ''}) for r in paths.alias_rows()]:
-        m = re.search(r'ACP\s*([\d,\s]+)', r.get('Source', ''))
-        if not m:
+    for row in paths.catalog() + [dict(alias, Chant=alias['Alias'], **{'ACP Psalm': ''}) for alias in paths.alias_rows()]:
+        match = re.search(r'ACP\s*([\d,\s]+)', row.get('Source', ''))
+        if not match:
             continue
         psalms = []
-        for x in (r.get('ACP Psalm') or '').split(','):
+        for x in (row.get('ACP Psalm') or '').split(','):
             x = x.strip()
             if x and not (psalms and x.split('-')[0] == psalms[-1].split('-')[0]):
                 psalms.append(x)
-        numbers = [int(n) for n in re.findall(r'\d+', m.group(1))]
+        numbers = [int(n) for n in re.findall(r'\d+', match.group(1))]
         pairs = zip(numbers, psalms) if len(numbers) == len(psalms) else zip(numbers[:1], psalms[:1] or [''])
         for n, psalm in pairs:
-            out.setdefault(n, (r['Chant'], psalm))
+            out.setdefault(n, (row['Chant'], psalm))
     return out
 
 
@@ -151,18 +151,18 @@ def schedule_history(have):
     path = os.path.join(paths.HOME, 'schedule', 'schedule.csv')
     acp = acp_numbers()
     out, today = [], dt.date.today().isoformat()
-    for r in read_csv(path):
-        if r['slot'] != 'Psalm' or r['date'] in have or r['date'] > today:
+    for row in read_csv(path):
+        if row['slot'] != 'Psalm' or row['date'] in have or row['date'] > today:
             continue
-        m = re.match(r'^(.*?)\s*\(([^)]*)\)\s*$', r['item'])
-        spec, music = (m.group(1).strip(), m.group(2).strip()) if m else (r['item'].strip(), '')
+        match = re.match(r'^(.*?)\s*\(([^)]*)\)\s*$', row['item'])
+        spec, music = (match.group(1).strip(), match.group(2).strip()) if match else (row['item'].strip(), '')
         chant, note = '', 'from the imported record'
         if music.upper() == 'ACP' and spec.isdigit():           # an ACP number: chant and psalm from the catalog
             if int(spec) not in acp:
                 continue
             chant, psalm = acp[int(spec)]
-            pm = re.match(r'(\d+)(?:-(\d+))?', psalm)
-            spec = (pm.group(1) + (f' Part {pm.group(2)}' if pm.group(2) else '')) if pm else ''
+            psalm_match = re.match(r'(\d+)(?:-(\d+))?', psalm)
+            spec = (psalm_match.group(1) + (f' Part {psalm_match.group(2)}' if psalm_match.group(2) else '')) if psalm_match else ''
         elif music.lower().startswith('tone'):
             chant = 'tone:' + music[4:].replace('.', '').replace(' ', '')
         elif music and music.upper() not in ('N/A', 'ACP'):
@@ -172,9 +172,9 @@ def schedule_history(have):
         except SystemExit:
             continue
         for path_, take in segs:
-            vs = take or [v['n'] for v in pointed.load(path_)['verses']]
-            out.append({'date': r['date'], 'text': os.path.basename(path_)[:-4],
-                        'verses': verse_span(vs),
+            verses = take or [verse['n'] for verse in pointed.load(path_)['verses']]
+            out.append({'date': row['date'], 'text': os.path.basename(path_)[:-4],
+                        'verses': verse_span(verses),
                         'chant': chant, 'source': 'schedule',      # no chant: the psalm was said (no choir that week)
                         'note': note if chant else 'no chant setting (no choir that week), from the imported record'})
     return out
@@ -185,62 +185,62 @@ def gloria_body():
     if not os.path.exists(path):
         return []
     doc = pointed.load(path)
-    return [[v['n'], 0, [[ln['text'], ln['half'], int(ln['wrap'])] for ln in v['lines']]] for v in doc['verses']]
+    return [[verse['n'], 0, [[line['text'], line['half'], int(line['wrap'])] for line in verse['lines']]] for verse in doc['verses']]
 
 
 def unconfirmed():
     """Sunday files whose date has passed but aren't marked sung yet."""
     out = []
     today = dt.date.today().isoformat()
-    for p in sorted(glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt'))):
+    for path in sorted(glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt'))):
         try:
-            sd = build.parse_sunday(p)
+            sunday = build.parse_sunday(path)
         except SystemExit:
             continue
-        if sd['date'] and not sd['sung'] and sd['date'] <= today:
-            out.append({'name': os.path.basename(p)[:-4], 'date': sd['date'],
-                        'psalms': [it['spec'] for it in sd['items']],
-                        'chants': [c for it in sd['items'] for c, _ in it['chants']]})
+        if sunday['date'] and not sunday['sung'] and sunday['date'] <= today:
+            out.append({'name': os.path.basename(path)[:-4], 'date': sunday['date'],
+                        'psalms': [item['spec'] for item in sunday['items']],
+                        'chants': [chant for item in sunday['items'] for chant, _ in item['chants']]})
     return out
 
 
 # ------------------------------------------------------------- texts
 def changed_verses(name, doc):
     """{verse: its pointing before the browser first changed it} for the verses that differ now (paths.ORIGINALS)."""
-    f = os.path.join(paths.ORIGINALS, name + '.txt')
-    if not os.path.exists(f):
+    path = os.path.join(paths.ORIGINALS, name + '.txt')
+    if not os.path.exists(path):
         return {}
-    now = {v['n']: v for v in doc['verses']}
-    return {v['n']: [v['n'], int(v['dagger']), [[ln['text'], ln['half'], int(ln['wrap'])] for ln in v['lines']]]
-            for v in pointed.load(f)['verses'] if v['n'] in now and (v['lines'], v['dagger']) != (now[v['n']]['lines'], now[v['n']]['dagger'])}
+    now = {verse['n']: verse for verse in doc['verses']}
+    return {verse['n']: [verse['n'], int(verse['dagger']), [[line['text'], line['half'], int(line['wrap'])] for line in verse['lines']]]
+            for verse in pointed.load(path)['verses'] if verse['n'] in now and (verse['lines'], verse['dagger']) != (now[verse['n']]['lines'], now[verse['n']]['dagger'])}
 
 
 def texts():
     moods = {}
-    for r in read_csv(os.path.join(ROOT, 'texts', 'moods.csv')):
-        moods.setdefault(r['text'], []).append({'verses': r['verses'], 'mood': tags(r['mood']),
-                                                'type': r.get('type', ''), 'note': r.get('note', '')})
+    for row in read_csv(os.path.join(ROOT, 'texts', 'moods.csv')):
+        moods.setdefault(row['text'], []).append({'verses': row['verses'], 'mood': tags(row['mood']),
+                                                'type': row.get('type', ''), 'note': row.get('note', '')})
     out = []
     for path in [paths.text_file(n) for n in paths.text_names()]:
         name = os.path.splitext(os.path.basename(path))[0]
         if name == 'Gloria':
             continue
         doc = pointed.load(path)
-        nums = [v['n'] for v in doc['verses']]
+        nums = [verse['n'] for verse in doc['verses']]
         first = doc['verses'][0]['lines'][0]['text'] if doc['verses'] else ''
         first = re.sub(r'\s+[|.*]\s*|\s*\*\s*|=', ' ', first)
         first = re.sub(r'- -|-\s+-', '', first)
         first = re.sub(r'\s+', ' ', first).strip()
         out.append({'id': name, 'title': doc['title'], 'latin': doc.get('latin') or '',
                     'verses': [min(nums), max(nums)] if nums else None, 'first': first,
-                    'draft': any('unpointed' in c.lower() for c in doc['comments']),
-                    'noGloria': any(c.lower().startswith('no gloria patri') for c in doc['comments']),
-                    'body': [[v['n'], int(v['dagger']), [[ln['text'], ln['half'], int(ln['wrap'])] for ln in v['lines']]]
-                             for v in doc['verses']],
+                    'draft': any('unpointed' in comment.lower() for comment in doc['comments']),
+                    'noGloria': any(comment.lower().startswith('no gloria patri') for comment in doc['comments']),
+                    'body': [[verse['n'], int(verse['dagger']), [[line['text'], line['half'], int(line['wrap'])] for line in verse['lines']]]
+                             for verse in doc['verses']],
                     'sections': moods.get(name, []), 'orig': changed_verses(name, doc)})
-    def order(t):
-        m = re.match(r'(Psalm|Canticle)_(\d+)', t['id'])
-        return (0 if m.group(1) == 'Psalm' else 1, int(m.group(2)), t['verses'][0] if t['verses'] else 0)
+    def order(text):
+        match = re.match(r'(Psalm|Canticle)_(\d+)', text['id'])
+        return (0 if match.group(1) == 'Psalm' else 1, int(match.group(2)), text['verses'][0] if text['verses'] else 0)
     out.sort(key=order)
     return out
 
@@ -254,53 +254,53 @@ def calendar(weeks=110, today=None):
     rows = lectionary.table()
     start = (today or dt.date.today()) - dt.timedelta(days=14)
     planned = {}
-    for p in glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt')):
+    for path in glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt')):
         try:
-            sd = build.parse_sunday(p)
-            planned.setdefault(sd['date'], []).append({'name': os.path.basename(p)[:-4], 'sung': sd['sung'], 'choir': sd['choir'],
-                'chants': [c for it in sd['items'] for c, _ in it['chants'] if c not in ('???', '?')],
-                'psalms': [it['spec'] for it in sd['items']]})
+            sunday = build.parse_sunday(path)
+            planned.setdefault(sunday['date'], []).append({'name': os.path.basename(path)[:-4], 'sung': sunday['sung'], 'choir': sunday['choir'],
+                'chants': [chant for item in sunday['items'] for chant, _ in item['chants'] if chant not in ('???', '?')],
+                'psalms': [item['spec'] for item in sunday['items']]})
         except SystemExit:
             pass
-    out, d = [], start
+    out, day = [], start
     feasts = {'christmas_eve', 'christmas_day', 'holy_name', 'epiphany', 'presentation', 'ash_wednesday',
               'maundy_thursday', 'good_friday', 'easter_vigil', 'ascension', 'transfiguration', 'all_saints'}
     if lectionary.PARISH.get('patronal'):
         feasts.add(lectionary.PARISH['patronal'].split()[1])       # the patronal feast, on whatever day
     skip = set(lectionary.not_observed())                          # feasts and days the parish removed
-    while d < start + dt.timedelta(weeks=weeks):
-        key, label = lectionary.day_of(d)
-        weekday_feast = d.weekday() != 6 and key in feasts
-        if d.isoformat() not in planned and (d.isoformat() in skip or (weekday_feast and key in skip)):
-            if d.isoformat() in skip:
-                NOT_OBSERVED[d.isoformat()] = f"{lectionary.appointed(d, rows)['label']} ({d.strftime('%b')} {d.day}, {d.year})"
+    while day < start + dt.timedelta(weeks=weeks):
+        key, label = lectionary.day_of(day)
+        weekday_feast = day.weekday() != 6 and key in feasts
+        if day.isoformat() not in planned and (day.isoformat() in skip or (weekday_feast and key in skip)):
+            if day.isoformat() in skip:
+                NOT_OBSERVED[day.isoformat()] = f"{lectionary.appointed(day, rows)['label']} ({day.strftime('%b')} {day.day}, {day.year})"
             else:
-                NOT_OBSERVED.setdefault(key, lectionary.appointed(d, rows)['label'])
-        elif d.weekday() == 6 or key in feasts:
-            a = lectionary.appointed(d, rows)
-            specs = [(s, '') for s in ([a['psalm']] if a['psalm'] else []) + a['alt']]
-            if (d.month, d.day) == (12, 24) and key != 'christmas_eve':       # Advent 4 in the morning, Christmas Eve at night
-                ce = lectionary.appointed(d, rows, 'christmas_eve')
-                specs += [(s, 'Christmas Eve') for s in ([ce['psalm']] if ce['psalm'] else []) + ce['alt']]
+                NOT_OBSERVED.setdefault(key, lectionary.appointed(day, rows)['label'])
+        elif day.weekday() == 6 or key in feasts:
+            appointed = lectionary.appointed(day, rows)
+            specs = [(psalm_spec, '') for psalm_spec in ([appointed['psalm']] if appointed['psalm'] else []) + appointed['alt']]
+            if (day.month, day.day) == (12, 24) and key != 'christmas_eve':       # Advent 4 in the morning, Christmas Eve at night
+                christmas_eve = lectionary.appointed(day, rows, 'christmas_eve')
+                specs += [(psalm_spec, 'Christmas Eve') for psalm_spec in ([christmas_eve['psalm']] if christmas_eve['psalm'] else []) + christmas_eve['alt']]
             opts = []
             for i, (spec, also) in enumerate(specs):
                 spec = spec.replace('Ps. ', '').strip()
                 try:
                     segs = build.resolve(spec)
-                    texts = [os.path.basename(p)[:-4] for p, _ in segs]
-                    verses = None if any(t is None for _, t in segs) else [v for _, t in segs for v in t]
+                    texts = [os.path.basename(text_path)[:-4] for text_path, _ in segs]
+                    verses = None if any(verse_list is None for _, verse_list in segs) else [verse for _, verse_list in segs for verse in verse_list]
                     err = ''
-                except SystemExit as e:
-                    texts, verses, err = [], None, str(e)
+                except SystemExit as error:
+                    texts, verses, err = [], None, str(error)
                 track = also
-                if not also and key and key.startswith('proper') and a['alt']:
+                if not also and key and key.startswith('proper') and appointed['alt']:
                     track = 'Track 1' if i == 0 else ('Track 2' if i == 1 else '')
                 opts.append({'spec': spec, 'texts': texts, 'verses': verses, 'track': track, 'error': err})
-            out.append({'date': d.isoformat(), 'label': a['label'], 'year': a['year'], 'options': opts,
-                        'remove': key if weekday_feast else d.isoformat(),    # what Remove leaves out: a feast every year, a Sunday once
-                        'link': lectionary.link(d, key),
-                        'planned': planned.get(d.isoformat(), [])})
-        d += dt.timedelta(days=1)
+            out.append({'date': day.isoformat(), 'label': appointed['label'], 'year': appointed['year'], 'options': opts,
+                        'remove': key if weekday_feast else day.isoformat(),    # what Remove leaves out: a feast every year, a Sunday once
+                        'link': lectionary.link(day, key),
+                        'planned': planned.get(day.isoformat(), [])})
+        day += dt.timedelta(days=1)
     return out
 
 
@@ -309,16 +309,16 @@ def page_signature():
     """A fingerprint of the code the page is built from (the tools, the page, a parish's plugins), so the launcher
     can tell when a page was built by other code than it now has (after a Sync brings in an update)."""
     import hashlib
-    h = hashlib.sha1()
+    digest = hashlib.sha1()
     files = glob.glob(os.path.join(TOOLS, '*.py')) + glob.glob(os.path.join(PAGE, '**', '*'), recursive=True)
     if paths.PARISH:
-        files += [f for f in glob.glob(os.path.join(paths.PARISH, 'plugins', '*', '*'))      # plugin.* and the modules
-                  if f.endswith(('.py', '.js', '.txt'))]                                    # beside them (gmail.py)
-    for f in sorted(files):
-        if os.path.isfile(f):
-            h.update(os.path.relpath(f, ROOT).replace(os.sep, '/').encode())
-            h.update(open(f, 'rb').read().replace(b'\r\n', b'\n'))     # the same on Windows as elsewhere
-    return h.hexdigest()[:16]
+        files += [plugin_file for plugin_file in glob.glob(os.path.join(paths.PARISH, 'plugins', '*', '*'))      # plugin.* and the modules
+                  if plugin_file.endswith(('.py', '.js', '.txt'))]                                    # beside them (gmail.py)
+    for file in sorted(files):
+        if os.path.isfile(file):
+            digest.update(os.path.relpath(file, ROOT).replace(os.sep, '/').encode())
+            digest.update(open(file, 'rb').read().replace(b'\r\n', b'\n'))     # the same on Windows as elsewhere
+    return digest.hexdigest()[:16]
 
 
 def service_data():
@@ -326,24 +326,24 @@ def service_data():
     for the planner."""
     import service
     by_date = {}               # every service, by name: its file's name, or its date (and occasion, two in a day)
-    for e in service.all_services():
-        by_date[e['name']] = {'date': e['date'], 'order': e['order'], 'items': e['items'], 'source': e['source'],
-                              'psalms': [spec + (f" ({', '.join(c.replace('tone:', 'Tone ') for c in ch)})" if ch else '')
-                                         for spec, ch in e.get('psalms', [])]}
+    for entry in service.all_services():
+        by_date[entry['name']] = {'date': entry['date'], 'order': entry['order'], 'items': entry['items'], 'source': entry['source'],
+                              'psalms': [spec + (f" ({', '.join(chant.replace('tone:', 'Tone ') for chant in chants)})" if chants else '')
+                                         for spec, chants in entry.get('psalms', [])]}
     # which lectionary day each date was or will be, to find the same Sunday in earlier years
     lect, rows = {}, lectionary.table()
-    days = {e['date'] for e in by_date.values()} | {h['date'][:10] for h in history() if h.get('date')} | \
+    days = {service_entry['date'] for service_entry in by_date.values()} | {record['date'][:10] for record in history() if record.get('date')} | \
         {(dt.date.today() + dt.timedelta(days=i)).isoformat() for i in range(-14, 800)}
     colors, seasons = {}, {}
-    for d in sorted(days):
+    for date in sorted(days):
         try:
-            seasons[d] = lectionary.season(dt.date.fromisoformat(d))
-            a = lectionary.appointed(dt.date.fromisoformat(d), rows)
-            colors[d] = lectionary.color(dt.date.fromisoformat(d), a.get('key'))
+            seasons[date] = lectionary.season(dt.date.fromisoformat(date))
+            appointed = lectionary.appointed(dt.date.fromisoformat(date), rows)
+            colors[date] = lectionary.color(dt.date.fromisoformat(date), appointed.get('key'))
         except Exception:
             continue
-        if a.get('key'):
-            lect[d] = [a['key'], a['year'], a['label'], lectionary.link(dt.date.fromisoformat(d), a['key'])]
+        if appointed.get('key'):
+            lect[date] = [appointed['key'], appointed['year'], appointed['label'], lectionary.link(dt.date.fromisoformat(date), appointed['key'])]
     import plugins, library
     return {'lect': lect, 'colors': colors, 'seasons': seasons, 'library': library.page_data(), 'shades': lectionary.shades(), 'orders': service.ORDERS, 'hymnals': service.hymnals(), 'repertoire': service.repertoire(), 'notMusic': service.not_music(),
             'hymnHistory': service.hymn_history(), 'anthems': service.anthems(), 'byDate': by_date,
@@ -364,39 +364,39 @@ TONE_CHARACTER = {1: 'Gravis: peace, tranquility, equilibrium',
                   8: 'Perfectus: certitude, stability, affirmation'}
 
 
-def tone_voices(t):
+def tone_voices(tone):
     """The tone as notes for the browser's playback: intonation, reciting note, mediant | reciting note, ending."""
     import tones
-    evs, at = [], 0.0
+    evs, time = [], 0.0
     for part in ('mediant', 'termination'):
-        f = tones.formula(t[part])
-        toks = (f['intonation'] if part == 'mediant' else []) + [f['tenor']] + f['cadence']
-        for i, tk in enumerate(toks):
-            for j, (letter, flat) in enumerate(tk['notes']):
-                m = tones.to_pitch(letter, t['clef']) - 12 - (1 if flat else 0)    # the C line sounds as middle C
-                last = part == 'termination' and i == len(toks) - 1 and j == len(tk['notes']) - 1
-                du = 0.62 if tk is f['tenor'] else (0.42 if last else 0.14)
-                evs.append([m, round(at, 3), du])
-                at += du
-        at += 0.18
+        parts = tones.formula(tone[part])
+        toks = (parts['intonation'] if part == 'mediant' else []) + [parts['tenor']] + parts['cadence']
+        for i, note in enumerate(toks):
+            for j, (letter, flat) in enumerate(note['notes']):
+                midi = tones.to_pitch(letter, tone['clef']) - 12 - (1 if flat else 0)    # the C line sounds as middle C
+                last = part == 'termination' and i == len(toks) - 1 and j == len(note['notes']) - 1
+                duration = 0.62 if note is parts['tenor'] else (0.42 if last else 0.14)
+                evs.append([midi, round(time, 3), duration])
+                time += duration
+        time += 0.18
     return {'chant': evs}
 
 
-def draw_tone(exe, t, out_png, parts=('mediant', 'termination')):
+def draw_tone(exe, tone, out_png, parts=('mediant', 'termination')):
     import tones
     tmp = tempfile.mkdtemp()
     ly = os.path.join(tmp, 't.ly')
     open(ly, 'w', encoding='utf-8').write('\n'.join([
         '\\version "2.24.0"', '\\paper { indent = 0 paper-width = 320\\mm line-width = 300\\mm ragged-right = ##t }',
-        '\\header { tagline = ##f }', tones.score_ly(tones.formula_score(t, parts), clef=t['clef'])]) + '\n')
-    r = subprocess.run([exe, '--png', '-dcrop', '-dresolution=220', '-dno-point-and-click', '-o', os.path.join(tmp, 't'), ly],
+        '\\header { tagline = ##f }', tones.score_ly(tones.formula_score(tone, parts), clef=tone['clef'])]) + '\n')
+    result = subprocess.run([exe, '--png', '-dcrop', '-dresolution=220', '-dno-point-and-click', '-o', os.path.join(tmp, 't'), ly],
                        capture_output=True, text=True)
     src = os.path.join(tmp, 't.cropped.png')
-    ok = r.returncode == 0 and os.path.exists(src)
+    ok = result.returncode == 0 and os.path.exists(src)
     if ok:
         shutil.copy(src, out_png)
     else:
-        sys.stderr.write(f"  could not draw {t['label']}\n{r.stderr[-600:]}\n")
+        sys.stderr.write(f"  could not draw {tone['label']}\n{result.stderr[-600:]}\n")
     shutil.rmtree(tmp)
     return ok
 
@@ -410,18 +410,18 @@ def tone_groups():
     name is what's typed in a chant box ("tone 1g2"); every ending of a tone shares its mediant."""
     import tones
     out = []
-    for key, t in tones.TONES.items():
+    for key, tone in tones.TONES.items():
         n = key.split('.')[0]
         if n == 'per':
             out.append((key, 'Tonus peregrinus', 0, [('per', '')]))
             continue
         alt = 'alt' in key
-        terms = t.get('terminations') or {SINGLE_ENDING.get(n, ''): t['termination']}
+        terms = tone.get('terminations') or {SINGLE_ENDING.get(n, ''): tone['termination']}
         label = f'Tone {ROMAN_NUM[int(n)]}' + (' (alternative mediant)' if alt else '')
         names = []
-        for e in terms:
-            name = '6alt' if alt and n == '6' else f'{n}{e}'          # 4c, 4A* find Tone IV's alternative by themselves
-            names.append((name, e))
+        for ending in terms:
+            name = '6alt' if alt and n == '6' else f'{n}{ending}'          # 4c, 4A* find Tone IV's alternative by themselves
+            names.append((name, ending))
         out.append((key, label, int(n), names))
     return out
 
@@ -433,7 +433,7 @@ def tones_data(redraw=False):
     src = max(os.path.getmtime(os.path.join(ROOT, 'reference', 'psalm_tones.json')), os.path.getmtime(tones.__file__))
     endings, groups, exe, told = [], [], None, False
 
-    def picture(file, t, parts):
+    def picture(file, tone, parts):
         nonlocal exe, told
         img = os.path.join(SITE, 'notation', file)
         if redraw or not os.path.exists(img) or os.path.getmtime(img) < src:
@@ -442,22 +442,22 @@ def tones_data(redraw=False):
                 told = True
             try:
                 exe = exe or build.lilypond_exe()
-                draw_tone(exe, t, img, parts)
+                draw_tone(exe, tone, img, parts)
             except SystemExit:
                 pass
         return file if os.path.exists(img) else ''
 
     for key, label, mode, names in tone_groups():
         good = []
-        for name, e in names:
+        for name, ending in names:
             try:
-                t = tones.tone(name)
+                tone = tones.tone(name)
             except SystemExit:
                 continue
             safe = re.sub(r'[^A-Za-z0-9]', '_', name)
-            endings.append({'name': name, 'ending': e or ('' if mode else 'peregrinus'), 'group': key, 'label': t['label'],
-                            'mode': mode, 'clef': t['clef'], 'voices': tone_voices(t),
-                            'img': picture(f'tone_end_{safe}.png', t, ('termination',) if mode else ('mediant', 'termination'))})
+            endings.append({'name': name, 'ending': ending or ('' if mode else 'peregrinus'), 'group': key, 'label': tone['label'],
+                            'mode': mode, 'clef': tone['clef'], 'voices': tone_voices(tone),
+                            'img': picture(f'tone_end_{safe}.png', tone, ('termination',) if mode else ('mediant', 'termination'))})
             good.append(name)
         if not good:
             continue
@@ -484,12 +484,12 @@ def page_html():
     """index.html: page.html with style.css, the scripts in js/ (in the order of their numbers; they share one
     scope, so a later file may use what an earlier one defines) and the parish's plugin scripts, inline."""
     import plugins
-    read = lambda *p: paths.read(os.path.join(PAGE, *p))
-    js = ''.join(f'\n// ===== {f} =====\n' + read('js', f) for f in sorted(os.listdir(os.path.join(PAGE, 'js'))) if f.endswith('.js'))
+    read = lambda *parts: paths.read(os.path.join(PAGE, *parts))
+    script = ''.join(f'\n// ===== {name} =====\n' + read('js', name) for name in sorted(os.listdir(os.path.join(PAGE, 'js'))) if name.endswith('.js'))
     fonts = os.path.relpath(os.path.join(ROOT, 'style', 'fonts'), SITE).replace(os.sep, '/')
-    safe = lambda t: t.replace('</script', '<\\/script')
+    safe = lambda text: text.replace('</script', '<\\/script')
     return (read('page.html').replace('/*ICON*/', icon_href()).replace('/*STYLE*/', read('style.css').replace('../style/fonts', fonts))
-            .replace('/*SCRIPT*/', safe(js)).replace('/*PLUGINS*/', safe(plugins.scripts())))
+            .replace('/*SCRIPT*/', safe(script)).replace('/*PLUGINS*/', safe(plugins.scripts())))
 
 
 JUNIOR = re.compile(r'\(?\b(?:jr|jun|junior)\b\.?\)?', re.I)
@@ -498,35 +498,35 @@ JUNIOR = re.compile(r'\(?\b(?:jr|jun|junior)\b\.?\)?', re.I)
 def label_chants(chants):
     """How a chant is named on screen, as service sheets name them: 'Turle in D minor'; a number in brackets
     where one composer has two in the same key ('Goss in F (2)'), in the order of the file names."""
-    def nat(c):
-        m = re.match(r'^(.*?)-?(\d+)$', c['id'])
-        return (m.group(1), int(m.group(2))) if m else (c['id'], 0)
+    def nat(chant):
+        match = re.match(r'^(.*?)-?(\d+)$', chant['id'])
+        return (match.group(1), int(match.group(2))) if match else (chant['id'], 0)
     full = {}
-    for c in chants:
-        full.setdefault(c['composer'].split(',')[0].strip(), set()).add(c['composer'].strip())
-    for c in chants:
-        last, _, first = c['composer'].partition(',')
-        who = last.strip() or nat(c)[0]
+    for chant in chants:
+        full.setdefault(chant['composer'].split(',')[0].strip(), set()).add(chant['composer'].strip())
+    for chant in chants:
+        last, _, first = chant['composer'].partition(',')
+        who = last.strip() or nat(chant)[0]
         given = JUNIOR.sub(' ', first)
         if len(full.get(last.strip(), ())) > 1 and given.strip(' ,()'):   # G. Elvey and S. Elvey
-            who = ' '.join(w[0] + '.' for w in given.replace('.', ' ').replace(',', ' ').split()) + ' ' + who
+            who = ' '.join(word[0] + '.' for word in given.replace('.', ' ').replace(',', ' ').split()) + ' ' + who
             if given != first: who += ' Jr.'                            # R. Woodward Jr., J. Camidge Jr.
-        k = re.sub(r'([A-G])b', r'\1♭', c['key'] or '').replace('#', '♯')
-        mode = (c['mode'] or '').lower()
-        c['label'] = f"{who} in {k}" + (' minor' if mode.startswith('min') else '') if k else who
+        key = re.sub(r'([A-G])b', r'\1♭', chant['key'] or '').replace('#', '♯')
+        mode = (chant['mode'] or '').lower()
+        chant['label'] = f"{who} in {key}" + (' minor' if mode.startswith('min') else '') if key else who
     same = {}
-    for c in sorted(chants, key=nat):
-        same.setdefault(c['label'], []).append(c)
+    for chant in sorted(chants, key=nat):
+        same.setdefault(chant['label'], []).append(chant)
     for group in same.values():
         if len(group) > 1:
-            for i, c in enumerate(group, 1):
-                c['label'] += f' ({i})'
+            for i, chant in enumerate(group, 1):
+                chant['label'] += f' ({i})'
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--redraw', action='store_true')
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--redraw', action='store_true')
+    args = parser.parse_args()
     os.makedirs(os.path.join(SITE, 'notation'), exist_ok=True)
 
     exe = None
@@ -554,12 +554,12 @@ def main():
                 print(f'  {done} of {to_draw}', flush=True)
         info = chantinfo.info(ly)
         rating = row.get('Rating', '').strip()
-        sd = row.get('Single/Double') or ('Quadruple' if info['quad'] else 'Double' if info['double'] else 'Single')
+        shape = row.get('Single/Double') or ('Quadruple' if info['quad'] else 'Double' if info['double'] else 'Single')
         chants.append({
             'id': name, 'composer': row.get('Composer', ''), 'years': row.get('Years', ''),
             'key': row.get('Key') or info['key'].replace('♯', '#').replace('♭', 'b'),
             'mode': row.get('Mode') or info['mode'].capitalize(),
-            'double': sd in ('Double', 'Quadruple'), 'quad': sd == 'Quadruple',
+            'double': shape in ('Double', 'Quadruple'), 'quad': shape == 'Quadruple',
             'range': info['range'], 'rating': int(rating) if rating.isdigit() else None,
             'mood': tags(row.get('Mood')), 'notes': row.get('Notes', ''), 'pins': ['favorite' if x == 'favourite' else x for x in tags(row.get('Pin'))],
             'source': row.get('Source', ''), 'acp': row.get('ACP Psalm', ''),
@@ -572,16 +572,16 @@ def main():
             'unconfirmed': unconfirmed(), 'gloria': gloria_body(), 'service': service_data(),
             'parish': {'name': lectionary.PARISH.get('name', ''), 'track': lectionary.PARISH.get('track', '2'),
                        'optional': build.optional_default(),
-                       'notObserved': [{'key': k, 'name': NOT_OBSERVED.get(k, k)} for k in lectionary.not_observed()
-                                       if k in NOT_OBSERVED or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', k)]},   # not a day gone by
+                       'notObserved': [{'key': key, 'name': NOT_OBSERVED.get(key, key)} for key in lectionary.not_observed()
+                                       if key in NOT_OBSERVED or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', key)]},   # not a day gone by
             'demo': bool(os.environ.get('PRECENTOR_DEMO')),      # the copy on GitHub Pages (.github/workflows/pages.yml)
             'pageSignature': page_signature(),                  # the launcher rebuilds when the code changes
             'builtOn': dt.date.today().isoformat(),             # and on a new day (a Sunday passes: History, Coming up)
             }
-    with open(os.path.join(SITE, 'data.js'), 'w', encoding='utf-8') as fh:
-        fh.write('window.PRECENTOR = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
+    with open(os.path.join(SITE, 'data.js'), 'w', encoding='utf-8') as file:
+        file.write('window.PRECENTOR = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
     open(os.path.join(SITE, 'index.html'), 'w', encoding='utf-8').write(page_html())
-    tagged = sum(1 for c in chants if c['mood'])
+    tagged = sum(1 for chant in chants if chant['mood'])
     print(f'{len(chants)} chants ({tagged} with moods), {len(data["texts"])} texts, {len(data["history"])} history rows')
     if drawn or failed:
         print(f'notation drawn for {drawn} chant(s)' + (f', {failed} failed' if failed else ''))

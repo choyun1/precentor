@@ -9,19 +9,19 @@ LILY_NAME = re.compile(r"^([a-g])((?:isis|eses|ses|sas|is|es|s)?)([',]*)$")
 
 def semitones(name):
     """'bes' -> 10, 'as' -> 8, 'cis' -> 1: a Dutch name's semitones above c (may be -1 or 12, for ces or bis)."""
-    m = LILY_NAME.match(name)
-    if not m or m.group(3):
+    match = LILY_NAME.match(name)
+    if not match or match.group(3):
         raise ValueError(f'not a pitch name: {name!r}')
-    return SEMITONES[m.group(1)] + ACCIDENTALS[m.group(2)]
+    return SEMITONES[match.group(1)] + ACCIDENTALS[match.group(2)]
 
 
 def midi(pitch):
     """LilyPond's absolute pitch as a MIDI number: 'c' (below middle C) -> 48, "c'" -> 60, 'aes' -> 56."""
-    m = LILY_NAME.match(pitch)
-    if not m:
+    match = LILY_NAME.match(pitch)
+    if not match:
         raise ValueError(f'not a pitch: {pitch!r}')
-    marks = m.group(3)
-    return 48 + 12 * (marks.count("'") - marks.count(',')) + SEMITONES[m.group(1)] + ACCIDENTALS[m.group(2)]
+    marks = match.group(3)
+    return 48 + 12 * (marks.count("'") - marks.count(',')) + SEMITONES[match.group(1)] + ACCIDENTALS[match.group(2)]
 
 
 def catalog_semitones(letter, accidental=''):

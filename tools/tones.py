@@ -26,7 +26,7 @@ try:
 except ImportError:
     pronouncing = None
 
-HY = pyphen.Pyphen(lang='en_US')
+HYPHENATOR = pyphen.Pyphen(lang='en_US')
 TONES = json.load(open(os.path.join(ROOT, 'reference', 'psalm_tones.json'), encoding='utf-8'))
 ROMAN = {'i': 1, 'ii': 2, 'iii': 3, 'iv': 4, 'v': 5, 'vi': 6, 'vii': 7, 'viii': 8}
 UNSTRESSED = set('a an the and or but nor of to in on at by for from with as is are was were be been am '
@@ -38,60 +38,60 @@ UNSTRESSED = set('a an the and or but nor of to in on at by for from with as is 
 # ------------------------------------------------------------- tones
 def tone(name):
     """'VIIa' / '7a' / 'Tone 1 D2' / 'per' -> dict(label, clef, mediant, termination)"""
-    s = re.sub(r'(?i)^tone\s*', '', name.strip()).replace(' ', '')
-    if re.match(r'(?i)^per', s):
-        t = TONES['per.']
-        return {'label': 'Tonus peregrinus', 'clef': t['clef'], 'mediant': t['mediant'], 'termination': t['termination']}
-    m = re.match(r'(?i)^(viii|vii|vi|iv|v|iii|ii|i|[1-8])\.?(.*)$', s)
-    if not m:
+    spec = re.sub(r'(?i)^tone\s*', '', name.strip()).replace(' ', '')
+    if re.match(r'(?i)^per', spec):
+        found = TONES['per.']
+        return {'label': 'Tonus peregrinus', 'clef': found['clef'], 'mediant': found['mediant'], 'termination': found['termination']}
+    match = re.match(r'(?i)^(viii|vii|vi|iv|v|iii|ii|i|[1-8])\.?(.*)$', spec)
+    if not match:
         raise SystemExit(f'unknown tone {name!r}')
-    n = int(m.group(1)) if m.group(1).isdigit() else ROMAN[m.group(1).lower()]
-    ending = m.group(2)
+    n = int(match.group(1)) if match.group(1).isdigit() else ROMAN[match.group(1).lower()]
+    ending = match.group(2)
     alt = ending.lower().startswith('alt')                    # "6alt": Tone VI's alternative mediant
     if alt:
         ending = ending[3:].lstrip('.')
     keys = ([f'{n}. alt'] if alt else [f'{n}.']) + ([f'{n}. alt'] if not alt and f'{n}. alt' in TONES else [])
-    for k in keys:
-        t = TONES[k]
+    for key in keys:
+        found = TONES[key]
         single = {2: 'D', 5: 'a', 6: 'F'}            # Liber names for tones with one ending
-        terms = t.get('terminations') or {single.get(n, ''): t['termination']}
+        terms = found.get('terminations') or {single.get(n, ''): found['termination']}
         if ending in terms or (ending == '' and len(terms) == 1):
-            e = ending if ending in terms else next(iter(terms))
-            roman = [k2 for k2, v in ROMAN.items() if v == n][0].upper()
-            return {'label': f'Tone {roman}{e}' + (' (alt.)' if k.endswith('alt') and n == 6 else ''), 'clef': t['clef'],
-                    'mediant': t['mediant'], 'termination': terms[e], 'flex': t.get('flex')}
-    avail = sorted({e for k in keys for e in (TONES[k].get('terminations') or {'': 0})})
-    raise SystemExit(f'tone {n} has no ending {ending!r}; endings: {", ".join(e or "(none)" for e in avail)}')
+            chosen = ending if ending in terms else next(iter(terms))
+            roman = [roman_name for roman_name, value in ROMAN.items() if value == n][0].upper()
+            return {'label': f'Tone {roman}{chosen}' + (' (alt.)' if key.endswith('alt') and n == 6 else ''), 'clef': found['clef'],
+                    'mediant': found['mediant'], 'termination': terms[chosen], 'flex': found.get('flex')}
+    avail = sorted({termination for tone_key in keys for termination in (TONES[tone_key].get('terminations') or {'': 0})})
+    raise SystemExit(f'tone {n} has no ending {ending!r}; endings: {", ".join(termination or "(none)" for termination in avail)}')
 
 
 def parse_token(tok):
     """gabc token -> dict(accent, open, notes=[(letter, flat)])"""
     acc = tok.startswith("'")
-    t = tok.lstrip("'")
-    is_open = bool(re.search(r'r\.*$', t))
-    t = re.sub(r'r(\.*)$', r'\1', t)
+    text = tok.lstrip("'")
+    is_open = bool(re.search(r'r\.*$', text))
+    text = re.sub(r'r(\.*)$', r'\1', text)
     notes, flats, i = [], set(), 0
-    while i < len(t):
-        ch = t[i]
-        if ch.lower() in 'abcdefghijklm':
-            if i + 1 < len(t) and t[i + 1] in 'xy':
-                (flats.add if t[i + 1] == 'x' else flats.discard)(ch.lower())
+    while i < len(text):
+        char = text[i]
+        if char.lower() in 'abcdefghijklm':
+            if i + 1 < len(text) and text[i + 1] in 'xy':
+                (flats.add if text[i + 1] == 'x' else flats.discard)(char.lower())
                 i += 2
                 continue
-            notes.append((ch.lower(), ch.lower() in flats))
+            notes.append((char.lower(), char.lower() in flats))
         i += 1
     return {'accent': acc, 'open': is_open, 'notes': notes}
 
 
 def formula(gabc):
-    toks = [parse_token(t) for t in gabc.split()]
-    first_open = next(i for i, t in enumerate(toks) if t['open'])
+    toks = [parse_token(gabc_token) for gabc_token in gabc.split()]
+    first_open = next(i for i, gabc_token in enumerate(toks) if gabc_token['open'])
     intonation, tenor, rest = toks[:first_open], toks[first_open], toks[first_open + 1:]
     cad = []
-    for t in rest:                       # consecutive open notes act as one
-        if t['open'] and cad and cad[-1]['open']:
+    for token in rest:                       # consecutive open notes act as one
+        if token['open'] and cad and cad[-1]['open']:
             continue
-        cad.append(t)
+        cad.append(token)
     return {'intonation': intonation, 'tenor': tenor, 'cadence': cad}
 
 
@@ -102,10 +102,10 @@ def flex_note(tenor_letter, clef):
     return chr(ord(tenor_letter) - (2 if (pitch - below) == 1 else 1))
 
 
-def tone_flex(t):
+def tone_flex(tone_entry):
     """The note a tone's flex drops to: the tone's own `flex` entry if it has one, else flex_note of its tenor."""
-    tenor = formula(t['mediant'])['tenor']['notes'][0][0]
-    return t.get('flex') or flex_note(tenor, t['clef'])
+    tenor = formula(tone_entry['mediant'])['tenor']['notes'][0][0]
+    return tone_entry.get('flex') or flex_note(tenor, tone_entry['clef'])
 
 
 # ------------------------------------------------------------- pitch
@@ -122,16 +122,16 @@ def to_pitch(letter, clef):
     ref_idx, ref_step = _ref(clef)
     steps = ord(letter) - ord('a') - ref_idx
     base_oct = 5 if clef[0] == 'c' else 4
-    d = ref_step + steps
-    octv, step = base_oct + d // 7, d % 7
+    degree = ref_step + steps
+    octv, step = base_oct + degree // 7, degree % 7
     return 12 * (octv + 1) + STEP_SEMI[step]
 
 
 def to_lily(letter, flat, clef):
     ref_idx, ref_step = _ref(clef)
-    d = ref_step + ord(letter) - ord('a') - ref_idx
+    degree = ref_step + ord(letter) - ord('a') - ref_idx
     base_oct = 5 if clef[0] == 'c' else 4
-    octv, step = base_oct + d // 7, d % 7
+    octv, step = base_oct + degree // 7, degree % 7
     name = 'cdefgab'[step] + ('es' if flat and step != 2 and step != 5 else ('s' if flat else ''))
     if flat and step in (2, 5):           # e-flat / a-flat spellings
         name = 'cdefgab'[step] + ('s' if step == 5 else 's')
@@ -144,48 +144,48 @@ def to_lily(letter, flat, clef):
 def _cmu_count(word):
     if not pronouncing:
         return None
-    ph = pronouncing.phones_for_word(word.lower())
-    return pronouncing.syllable_count(ph[0]) if ph else None
+    phones = pronouncing.phones_for_word(word.lower())
+    return pronouncing.syllable_count(phones[0]) if phones else None
 
 
 def _cmu_stress(word):
     if not pronouncing:
         return None
-    ph = pronouncing.phones_for_word(word.lower())
-    return pronouncing.stresses(ph[0]) if ph else None
+    phones = pronouncing.phones_for_word(word.lower())
+    return pronouncing.stresses(phones[0]) if phones else None
 
 
 def split_word(core):
     """Letters of one word -> syllables (strings)."""
     if core.upper() in ('LORD', "LORD'S", 'GOD', "GOD'S"):
         return [core]
-    parts = HY.inserted(core).split('-') if len(core) > 3 else [core]
+    parts = HYPHENATOR.inserted(core).split('-') if len(core) > 3 else [core]
     want = _cmu_count(re.sub(r"'s$", '', core))
     if want and len(parts) < want:
         # split further at vowel-group boundaries until the count matches the dictionary
         out = []
-        for p in parts:
-            groups = [m.start() for m in re.finditer(r'[aeiouy]+', p, re.I)]
-            out.append(p) if len(groups) < 2 else out.extend(_vsplit(p))
+        for part in parts:
+            groups = [match.start() for match in re.finditer(r'[aeiouy]+', part, re.I)]
+            out.append(part) if len(groups) < 2 else out.extend(_vsplit(part))
         if len(out) <= want:
             parts = out
-    return [p for p in parts if p]
+    return [piece for piece in parts if piece]
 
 
-def _vsplit(p):
-    m = list(re.finditer(r'[aeiouy]+', p, re.I))
+def _vsplit(word):
+    vowels = list(re.finditer(r'[aeiouy]+', word, re.I))
     cuts = []
-    for a, b in zip(m, m[1:]):
-        gap = p[a.end():b.start()]
-        cuts.append(a.end() + (len(gap) // 2 if gap else 0))
-    if not cuts and len(m) == 2:
-        cuts = [m[0].end()]
+    for left, right in zip(vowels, vowels[1:]):
+        gap = word[left.end():right.start()]
+        cuts.append(left.end() + (len(gap) // 2 if gap else 0))
+    if not cuts and len(vowels) == 2:
+        cuts = [vowels[0].end()]
     out, prev = [], 0
-    for c in cuts:
-        if 0 < c < len(p) and c > prev:
-            out.append(p[prev:c])
-            prev = c
-    out.append(p[prev:])
+    for cut in cuts:
+        if 0 < cut < len(word) and cut > prev:
+            out.append(word[prev:cut])
+            prev = cut
+    out.append(word[prev:])
     return out
 
 
@@ -195,50 +195,50 @@ def line_syllables(text):
     join: how this syllable attaches to the previous one ('' inside a word, '-' after a hyphen, ' ' new word)."""
     toks = pointed.tokens(text)
     words, stress_next = [], False         # words: list of [text, [boundary offsets that are stressed], hyphen_before]
-    for t in toks:
-        if t == '|':
+    for token in toks:
+        if token == '|':
             stress_next = True
             continue
-        if t in ('.', '*', '—'):
+        if token in ('.', '*', '—'):
             continue
-        t = t.replace('=', '')
-        if words and words[-1][0].endswith('-') and t.startswith('-'):        # re- | -vives
-            w = words[-1]
-            off = len(w[0]) - 1
-            w[0] = w[0][:-1] + t[1:]
+        token = token.replace('=', '')
+        if words and words[-1][0].endswith('-') and token.startswith('-'):        # re- | -vives
+            last = words[-1]
+            off = len(last[0]) - 1
+            last[0] = last[0][:-1] + token[1:]
             if stress_next:
-                w[1].append(off)
+                last[1].append(off)
         elif words and words[-1][0].endswith('-') and words[-1][0] != '-':    # loving- | kindness
-            words.append([t, [0] if stress_next else [], True])
+            words.append([token, [0] if stress_next else [], True])
         else:
-            words.append([t, [0] if stress_next else [], False])
+            words.append([token, [0] if stress_next else [], False])
         stress_next = False
     out = []
-    for wi, (w, stressed, hyph) in enumerate(words):
-        lead = re.match(r'^[^A-Za-z]*', w).group(0)
-        trail = re.search(r'[^A-Za-z\']*$', w).group(0)
-        core = w[len(lead):len(w) - len(trail)] if trail else w[len(lead):]
+    for word_index, (last, stressed, hyph) in enumerate(words):
+        lead = re.match(r'^[^A-Za-z]*', last).group(0)
+        trail = re.search(r'[^A-Za-z\']*$', last).group(0)
+        core = last[len(lead):len(last) - len(trail)] if trail else last[len(lead):]
         if not core:
             if out:
-                out[-1]['text'] += w
+                out[-1]['text'] += last
             continue
         sylls, joins, offs, pos = [], [], [], len(lead)
-        for pi, part in enumerate(core.split('-')):          # a hyphen inside the word (white-robed) stays
-            for si, s in enumerate(split_word(part) if part else []):
-                sylls.append(s)
-                joins.append('-' if pi and not si else '')
+        for part_index, part in enumerate(core.split('-')):          # a hyphen inside the word (white-robed) stays
+            for syllable_index, syllable in enumerate(split_word(part) if part else []):
+                sylls.append(syllable)
+                joins.append('-' if part_index and not syllable_index else '')
                 offs.append(pos)
-                pos += len(s)
+                pos += len(syllable)
             pos += 1
         sylls[0] = lead + sylls[0]
         sylls[-1] = sylls[-1] + trail
         offs[0] = 0
         marked = set()
-        for b in stressed:
-            k = max(i for i, o in enumerate(offs) if o <= max(b, 0)) if b else 0
-            marked.add(k)
-        for i, s in enumerate(sylls):
-            out.append({'text': s, 'word': wi, 'stress': i in marked, 'pointed': bool(stressed),
+        for boundary in stressed:
+            start = max(i for i, offset in enumerate(offs) if offset <= max(boundary, 0)) if boundary else 0
+            marked.add(start)
+        for i, syllable in enumerate(sylls):
+            out.append({'text': syllable, 'word': word_index, 'stress': i in marked, 'pointed': bool(stressed),
                         'join': joins[i] if i else ('-' if hyph else ' '), 'core': core})
     return out
 
@@ -250,9 +250,9 @@ def word_stress(sylls):
     (the, of, my, you ...) are unstressed. Where the dictionary doesn't know a word, the Anglican
     pointing (the syllable after a bar) or else the first syllable is used."""
     words = {}
-    for i, s in enumerate(sylls):
-        words.setdefault(s['word'], []).append(i)
-    for w, idx in words.items():
+    for i, syllable in enumerate(sylls):
+        words.setdefault(syllable['word'], []).append(i)
+    for word, idx in words.items():
         core = re.sub(r"'s$", '', sylls[idx[0]]['core'])
         pointed_here = [i for i in idx if sylls[i]['stress']]
         for i in idx:
@@ -262,10 +262,10 @@ def word_stress(sylls):
         if len(idx) == 1:
             sylls[idx[0]]['stress'] = True
             continue
-        st = _cmu_stress(core)
-        if st and len(st) == len(idx):
-            for k, i in enumerate(idx):
-                sylls[i]['stress'] = st[k] == '1'
+        stress = _cmu_stress(core)
+        if stress and len(stress) == len(idx):
+            for position, i in enumerate(idx):
+                sylls[i]['stress'] = stress[position] == '1'
         elif pointed_here:
             sylls[pointed_here[0]]['stress'] = True
         else:
@@ -274,151 +274,151 @@ def word_stress(sylls):
 
 
 # ------------------------------------------------------------- fitting
-def fit_region(m, toks):
+def fit_region(notes, toks):
     """Fit m syllables to a token run (open tokens take any number). -> (list of note-lists, leftover notes)"""
-    fixed = [t for t in toks if not t['open']]
-    if m >= len(fixed):
-        extra, out, used_extra = m - len(fixed), [], False
-        for t in toks:
-            if t['open']:
+    fixed = [fixed_token for fixed_token in toks if not fixed_token['open']]
+    if notes >= len(fixed):
+        extra, out, used_extra = notes - len(fixed), [], False
+        for token in toks:
+            if token['open']:
                 if not used_extra:
-                    out += [('open', t['notes'])] * extra
+                    out += [('open', token['notes'])] * extra
                     used_extra = True
             else:
-                out.append(('fin', t['notes']))
+                out.append(('fin', token['notes']))
         if not used_extra and extra:                      # no open note: repeat the first note
             out = [('open', fixed[0]['notes'])] * extra + out
         return out, []
-    keep = fixed[len(fixed) - m:] if m else []
-    left = [n for t in fixed[:len(fixed) - m] for n in t['notes']]
-    return [('fin', t['notes']) for t in keep], left
+    keep = fixed[len(fixed) - notes:] if notes else []
+    left = [n for fixed_token in fixed[:len(fixed) - notes] for n in fixed_token['notes']]
+    return [('fin', fixed_token['notes']) for fixed_token in keep], left
 
 
 def apply(sylls, part, clef, intonation=False):
     """Give each syllable of a half-verse its notes and role. Changes sylls in place."""
-    f = formula(part)
-    cad = f['cadence']
-    acc_tok = [i for i, t in enumerate(cad) if t['accent']]
-    k = len(acc_tok)
+    parts = formula(part)
+    cad = parts['cadence']
+    acc_tok = [i for i, cadence_note in enumerate(cad) if cadence_note['accent']]
+    accented = len(acc_tok)
     n = len(sylls)
-    for s in sylls:
-        s['notes'], s['role'] = f['tenor']['notes'], 'ten'
+    for syllable in sylls:
+        syllable['notes'], syllable['role'] = parts['tenor']['notes'], 'ten'
     # accent syllables: the last k stressed syllables
-    stressed = [i for i, s in enumerate(sylls) if s['stress']]
-    acc = stressed[-k:] if len(stressed) >= k else []
-    if len(acc) < k:                                   # not enough stresses: count back in twos
-        acc = sorted({max(0, n - 1 - 2 * j) for j in range(k)})
+    stressed = [i for i, stressed_syllable in enumerate(sylls) if stressed_syllable['stress']]
+    acc = stressed[-accented:] if len(stressed) >= accented else []
+    if len(acc) < accented:                                   # not enough stresses: count back in twos
+        acc = sorted({max(0, n - 1 - 2 * j) for j in range(accented)})
     # after each accent
     bounds = acc + [n]
-    for j in range(k):
-        a = acc[j]
-        toks = cad[acc_tok[j] + 1: acc_tok[j + 1] if j + 1 < k else len(cad)]
-        m = bounds[j + 1] - a - 1
-        notes, left = fit_region(m, toks)
-        if j == k - 1 and a == n - 1:
+    for j in range(accented):
+        accent = acc[j]
+        toks = cad[acc_tok[j] + 1: acc_tok[j + 1] if j + 1 < accented else len(cad)]
+        between = bounds[j + 1] - accent - 1
+        notes, left = fit_region(between, toks)
+        if j == accented - 1 and accent == n - 1:
             left = []      # an abrupt cadence: the half-verse ends on its accent, which takes the accent note only
-        sylls[a]['notes'] = cad[acc_tok[j]]['notes'] + left
-        sylls[a]['role'] = 'acc'
+        sylls[accent]['notes'] = cad[acc_tok[j]]['notes'] + left
+        sylls[accent]['role'] = 'acc'
         for i, (role, nts) in enumerate(notes):
-            sylls[a + 1 + i]['notes'], sylls[a + 1 + i]['role'] = nts, role
+            sylls[accent + 1 + i]['notes'], sylls[accent + 1 + i]['role'] = nts, role
     # preparatory notes before the first accent
-    prep = [t for t in cad[:acc_tok[0]] if not t['open']] if k else []
-    start = acc[0] if k else n
-    q = min(len(prep), start)
-    for i in range(q):
-        sylls[start - q + i]['notes'] = prep[len(prep) - q + i]['notes']
-        sylls[start - q + i]['role'] = 'prep'
-    cad_start = start - q
+    prep = [cadence_note for cadence_note in cad[:acc_tok[0]] if not cadence_note['open']] if accented else []
+    start = acc[0] if accented else n
+    count = min(len(prep), start)
+    for i in range(count):
+        sylls[start - count + i]['notes'] = prep[len(prep) - count + i]['notes']
+        sylls[start - count + i]['role'] = 'prep'
+    cad_start = start - count
     # intonation
-    if intonation and f['intonation'] and cad_start >= len(f['intonation']):
-        for i, t in enumerate(f['intonation']):
-            sylls[i]['notes'], sylls[i]['role'] = t['notes'], 'int'
+    if intonation and parts['intonation'] and cad_start >= len(parts['intonation']):
+        for i, note in enumerate(parts['intonation']):
+            sylls[i]['notes'], sylls[i]['role'] = note['notes'], 'int'
     return sylls
 
 
-def point_verse(v, t, first=False):
+def point_verse(verse, tone_entry, first=False):
     """A verse -> dict(n, dagger, halves=[[line sylls, ...], [line sylls, ...]], flex=[...])."""
     halves = [[], []]
-    for ln in v['lines']:
-        h = halves[ln['half'] - 1]
-        sy = line_syllables(ln['text'])
-        if ln['wrap'] and h:
-            if sy:
-                sy[0]['join'] = ' '
-            h[-1].extend(sy)
+    for line_entry in verse['lines']:
+        half = halves[line_entry['half'] - 1]
+        syllables = line_syllables(line_entry['text'])
+        if line_entry['wrap'] and half:
+            if syllables:
+                syllables[0]['join'] = ' '
+            half[-1].extend(syllables)
         else:
-            h.append(sy)
-    for h in halves:
-        for line in h:
+            half.append(syllables)
+    for half in halves:
+        for line in half:
             word_stress(line)
-    fx = tone_flex(t)
-    for hi, h in enumerate(halves):
-        if not h:
+    flex = tone_flex(tone_entry)
+    for half_index, half in enumerate(halves):
+        if not half:
             continue
-        part = t['mediant'] if hi == 0 else t['termination']
-        for li, line in enumerate(h):
-            if li < len(h) - 1:
+        part = tone_entry['mediant'] if half_index == 0 else tone_entry['termination']
+        for line_index, line in enumerate(half):
+            if line_index < len(half) - 1:
                 ten = formula(part)['tenor']['notes']
-                for s in line:
-                    s['notes'], s['role'] = ten, 'ten'
-                if hi == 0:
+                for syllable in line:
+                    syllable['notes'], syllable['role'] = ten, 'ten'
+                if half_index == 0:
                     # the flex (Liber usualis): the last accent stays on the reciting note and the voice drops
                     # on the syllables after it; on a final accented syllable (a monosyllable) it drops there
-                    st = [i for i, s in enumerate(line) if s['stress']] or [len(line) - 1]
-                    a = st[-1]
-                    for i in range(a + 1 if a < len(line) - 1 else a, len(line)):
-                        line[i]['notes'], line[i]['role'] = [(fx, False)], 'flex'
-                    line[a]['flexacc'] = True
+                    stressed = [i for i, intonation_syllable in enumerate(line) if intonation_syllable['stress']] or [len(line) - 1]
+                    last = stressed[-1]
+                    for i in range(last + 1 if last < len(line) - 1 else last, len(line)):
+                        line[i]['notes'], line[i]['role'] = [(flex, False)], 'flex'
+                    line[last]['flexacc'] = True
                     line[-1]['flexend'] = True
-                if hi == 0 and li == 0 and first:      # the intonation opens the verse, even before a flex
+                if half_index == 0 and line_index == 0 and first:      # the intonation opens the verse, even before a flex
                     ints = formula(part)['intonation']
                     if ints and len(line) > len(ints) and all(line[i]['role'] == 'ten' for i in range(len(ints))):
-                        for i, tk in enumerate(ints):
-                            line[i]['notes'], line[i]['role'] = tk['notes'], 'int'
+                        for i, note in enumerate(ints):
+                            line[i]['notes'], line[i]['role'] = note['notes'], 'int'
                         line[0]['int_open'] = line[len(ints) - 1]['int_close'] = True
             else:
-                apply(line, part, t['clef'], intonation=(first and hi == 0 and li == 0))
-                ints = [s for s in line if s['role'] == 'int']
+                apply(line, part, tone_entry['clef'], intonation=(first and half_index == 0 and line_index == 0))
+                ints = [intonation_syllable for intonation_syllable in line if intonation_syllable['role'] == 'int']
                 if ints:
                     ints[0]['int_open'], ints[-1]['int_close'] = True, True
-    return {'n': v['n'], 'dagger': v['dagger'], 'halves': halves}
+    return {'n': verse['n'], 'dagger': verse['dagger'], 'halves': halves}
 
 
 # ------------------------------------------------------------- text output
-def syl_markup(s, cad_mark):
-    text, tail = s['text'], ''
-    if s['role'] == 'int' and s.get('int_close'):          # (My God), my God: punctuation after the bracket
-        m = re.match(r'^(.*?)([,;:.!?\'"’”]*)$', text)
-        text, tail = m.group(1), m.group(2)
+def syl_markup(syllable, cad_mark):
+    text, tail = syllable['text'], ''
+    if syllable['role'] == 'int' and syllable.get('int_close'):          # (My God), my God: punctuation after the bracket
+        match = re.match(r'^(.*?)([,;:.!?\'"’”]*)$', text)
+        text, tail = match.group(1), match.group(2)
     pieces = emit._text(emit.curly(text))
-    mk = emit._cat(pieces)
-    if s['role'] in ('acc',) or s.get('flexacc'):
-        mk = '\\bold ' + mk
-    if s['role'] in ('acc', 'fin', 'prep', 'open', 'int') and len(s['notes']) > 1:
-        mk = '\\slurunder ' + mk
-    if s['role'] == 'int':                    # the intonation: in brackets and italic, (My God), my God …
-        mk = '\\italic ' + mk
-        if s.get('int_open') or s.get('int_close'):
-            close = (' ' + emit.lystr(')' + emit.curly(tail))) if s.get('int_close') else ''
-            mk = '\\concat { %s%s%s }' % ('"(" ' if s.get('int_open') else '', mk, close)
+    markup = emit._cat(pieces)
+    if syllable['role'] in ('acc',) or syllable.get('flexacc'):
+        markup = '\\bold ' + markup
+    if syllable['role'] in ('acc', 'fin', 'prep', 'open', 'int') and len(syllable['notes']) > 1:
+        markup = '\\slurunder ' + markup
+    if syllable['role'] == 'int':                    # the intonation: in brackets and italic, (My God), my God …
+        markup = '\\italic ' + markup
+        if syllable.get('int_open') or syllable.get('int_close'):
+            close = (' ' + emit.lystr(')' + emit.curly(tail))) if syllable.get('int_close') else ''
+            markup = '\\concat { %s%s%s }' % ('"(" ' if syllable.get('int_open') else '', markup, close)
     if cad_mark:
-        mk = '\\concat { \\tonebar ' + mk + ' }'
-    return mk
+        markup = '\\concat { \\tonebar ' + markup + ' }'
+    return markup
 
 
 def line_markup(sylls, star=False):
     words, cur = [], []
-    first_cad = next((i for i, s in enumerate(sylls) if s['role'] in ('prep', 'acc')), None)
-    for i, s in enumerate(sylls):
-        if s['join'] == ' ' and cur:
+    first_cad = next((i for i, cadence_syllable in enumerate(sylls) if cadence_syllable['role'] in ('prep', 'acc')), None)
+    for i, syllable in enumerate(sylls):
+        if syllable['join'] == ' ' and cur:
             words.append(cur)
             cur = []
-        if s['join'] == '-' and cur and not sylls[i - 1]['text'].endswith('-'):   # loving- | kindness has its hyphen already
+        if syllable['join'] == '-' and cur and not sylls[i - 1]['text'].endswith('-'):   # loving- | kindness has its hyphen already
             cur.append('"-"')
-        cur.append(syl_markup(s, i == first_cad))
+        cur.append(syl_markup(syllable, i == first_cad))
     if cur:
         words.append(cur)
-    out = ' '.join(('\\concat { ' + ' '.join(w) + ' }') if len(w) > 1 else w[0] for w in words)
+    out = ' '.join(('\\concat { ' + ' '.join(word) + ' }') if len(word) > 1 else word[0] for word in words)
     if sylls and sylls[-1].get('flexend'):
         out += ' \\flexmark'
     if star:
@@ -426,15 +426,15 @@ def line_markup(sylls, star=False):
     return out
 
 
-def verse_lines(pv):
+def verse_lines(pointed):
     lines = []
-    for hi, h in enumerate(pv['halves']):
-        for li, line in enumerate(h):
-            star = hi == 0 and li == len(h) - 1
+    for half_index, half in enumerate(pointed['halves']):
+        for line_index, line in enumerate(half):
+            star = half_index == 0 and line_index == len(half) - 1
             body = line_markup(line, star)
-            if hi == 0 and li == 0:
-                lead = '\\vstart %s ##f' % emit.lystr(str(pv['n']))
-            elif hi == 0:
+            if half_index == 0 and line_index == 0:
+                lead = '\\vstart %s ##f' % emit.lystr(str(pointed['n']))
+            elif half_index == 0:
                 lead = "\\ind #'flex"
             else:
                 lead = "\\ind #'second"
@@ -444,10 +444,10 @@ def verse_lines(pv):
 
 def single_block(title, pvs):
     rows = []
-    for i, pv in enumerate(pvs):
+    for i, pointed in enumerate(pvs):
         if i:
             rows.append('  \\versegap')
-        rows += verse_lines(pv)
+        rows += verse_lines(pointed)
     text = '\\psalmtext {\n' + '\n'.join(rows) + '\n}'
     if not title:
         return '\\markup ' + text
@@ -456,15 +456,15 @@ def single_block(title, pvs):
             '\n  \\vspace #(* 0.5 verse-gap)\n' + text + '\n} }')
 
 
-def verse_markup(pv):
+def verse_markup(pointed):
     lines = []
-    for hi, h in enumerate(pv['halves']):
-        for li, line in enumerate(h):
-            star = hi == 0 and li == len(h) - 1
+    for half_index, half in enumerate(pointed['halves']):
+        for line_index, line in enumerate(half):
+            star = half_index == 0 and line_index == len(half) - 1
             body = line_markup(line, star)
-            if hi == 0 and li == 0:
-                lead = '\\vstart %s ##f' % emit.lystr(str(pv['n']))
-            elif hi == 0:
+            if half_index == 0 and line_index == 0:
+                lead = '\\vstart %s ##f' % emit.lystr(str(pointed['n']))
+            elif half_index == 0:
                 lead = "\\ind #'flex"
             else:
                 lead = "\\ind #'second"
@@ -474,69 +474,69 @@ def verse_markup(pv):
 
 # ------------------------------------------------------------- notation
 def _notes_ly(notes, clef, dur, slur=True):
-    ps = [to_lily(l, fl, clef) for l, fl in notes]
-    if len(ps) == 1:
-        return ps[0] + dur
-    return ps[0] + dur + ('(' if slur else '') + ' ' + ' '.join(ps[1:]) + (')' if slur else '')
+    pitches = [to_lily(letter, flag, clef) for letter, flag in notes]
+    if len(pitches) == 1:
+        return pitches[0] + dur
+    return pitches[0] + dur + ('(' if slur else '') + ' ' + ' '.join(pitches[1:]) + (')' if slur else '')
 
 
 def _lyric(text):
     return '"' + text.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def verse_score(pv, t):
+def verse_score(pointed, tone_entry):
     """Verse fully set to the notes: reciting text under one long note, cadence syllable by syllable."""
-    clef = t['clef']
+    clef = tone_entry['clef']
     music, lyr = [], []
-    for hi, h in enumerate(pv['halves']):
+    for half_index, half in enumerate(pointed['halves']):
         # lines of the second half run on (no flex); first-half lines are kept apart by their flex
-        if hi == 1 and len(h) > 1:
+        if half_index == 1 and len(half) > 1:
             merged = []
-            for line in h:
+            for line in half:
                 if merged and line:
                     line = [dict(line[0], join=' ')] + line[1:]
                 merged.extend(line)
-            h = [merged]
-        for li, line in enumerate(h):
+            half = [merged]
+        for line_index, line in enumerate(half):
             i = 0
             while i < len(line):
-                s = line[i]
-                if s['role'] == 'ten':
+                syllable = line[i]
+                if syllable['role'] == 'ten':
                     j = i
                     while j < len(line) and line[j]['role'] == 'ten':
                         j += 1
-                    txt = ''.join((x['join'] if k else (x['join'].strip() and x['join'])) + x['text'] for k, x in enumerate(line[i:j]))
-                    music.append(_notes_ly(s['notes'], clef, '1'))
+                    txt = ''.join((x['join'] if index else (x['join'].strip() and x['join'])) + x['text'] for index, x in enumerate(line[i:j]))
+                    music.append(_notes_ly(syllable['notes'], clef, '1'))
                     lyr.append('\\once \\override LyricText.self-alignment-X = #LEFT ' + _lyric(emit.curly(txt.strip())))
                     i = j
                     continue
-                music.append(_notes_ly(s['notes'], clef, '4'))
-                txt = emit.curly(s['text'])
+                music.append(_notes_ly(syllable['notes'], clef, '4'))
+                txt = emit.curly(syllable['text'])
                 nxt = line[i + 1] if i + 1 < len(line) else None
                 hyph = nxt is not None and nxt['join'] == ''
                 lyr.append(_lyric(txt) + (' --' if hyph else ''))
                 i += 1
-            if li < len(h) - 1:
-                music.append('\\bar "\'"' if hi == 0 else '')
-        music.append('\\bar "|"' if hi == 0 else '\\bar "||"')
+            if line_index < len(half) - 1:
+                music.append('\\bar "\'"' if half_index == 0 else '')
+        music.append('\\bar "|"' if half_index == 0 else '\\bar "||"')
     return music, lyr
 
 
-def formula_score(t, parts=('mediant', 'termination')):
+def formula_score(tone_entry, parts=('mediant', 'termination')):
     """The tone itself: intonation, reciting note, mediant || reciting note, termination (or just some parts)."""
-    clef = t['clef']
+    clef = tone_entry['clef']
     out = []
     for part in parts:
-        f = formula(t[part])
-        toks = (f['intonation'] if part == 'mediant' else []) + [f['tenor']] + f['cadence']
-        for tk in toks:
-            if tk is f['tenor']:
-                out.append(_notes_ly(tk['notes'], clef, '1'))
+        cadence_parts = formula(tone_entry[part])
+        toks = (cadence_parts['intonation'] if part == 'mediant' else []) + [cadence_parts['tenor']] + cadence_parts['cadence']
+        for token in toks:
+            if token is cadence_parts['tenor']:
+                out.append(_notes_ly(token['notes'], clef, '1'))
                 continue
-            note = _notes_ly(tk['notes'], clef, '4')
-            if tk['open']:
+            note = _notes_ly(token['notes'], clef, '4')
+            if token['open']:
                 note = '\\parenthesize ' + note
-            if tk['accent']:
+            if token['accent']:
                 note = note.replace('4', '4^\\markup { \\fontsize #-2 "´" }', 1)
             out.append(note)
         out.append('\\bar "|"' if part == 'mediant' else '\\bar "||"')
@@ -574,11 +574,11 @@ def clef_ly(clef):
 
 
 def score_ly(music, lyrics=None, label=None, stanza=None, clef='c4'):
-    m = ' '.join(x for x in music if x)
-    s = '\\score {\n  <<\n    \\new Staff {\n      \\cadenzaOn ' + clef_ly(clef) + '\n'
-    s += '      \\new Voice = "v" { ' + m + ' }\n    }\n'
+    notes = ' '.join(x for x in music if x)
+    score = '\\score {\n  <<\n    \\new Staff {\n      \\cadenzaOn ' + clef_ly(clef) + '\n'
+    score += '      \\new Voice = "v" { ' + notes + ' }\n    }\n'
     if lyrics:
-        st = ('\\set stanza = %s ' % _lyric(stanza)) if stanza else ''
-        s += '    \\new Lyrics \\lyricsto "v" { ' + st + ' '.join(lyrics) + ' }\n'
-    s += '  >>' + SCORE_LAYOUT + '\n}'
-    return s
+        stanza_set = ('\\set stanza = %s ' % _lyric(stanza)) if stanza else ''
+        score += '    \\new Lyrics \\lyricsto "v" { ' + stanza_set + ' '.join(lyrics) + ' }\n'
+    score += '  >>' + SCORE_LAYOUT + '\n}'
+    return score

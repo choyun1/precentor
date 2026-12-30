@@ -12,94 +12,94 @@ except ImportError:          # syllable counts fall back to hyphenation only
 
 from pointed import tokens, SMALLCAPS
 
-HY = pyphen.Pyphen(lang='en_US')
+HYPHENATOR = pyphen.Pyphen(lang='en_US')
 VOWEL = 'aeiouyAEIOUY'
 
 
 # ------------------------------------------------------------ syllable count
 def syllables(words):
     n = 0
-    for w in words:
-        for part in re.findall(r"[A-Za-z']+", w):
+    for word in words:
+        for part in re.findall(r"[A-Za-z']+", word):
             core = re.sub(r"'s$|'S$|'$", '', part)
             if not core:
                 continue
             if core.upper() in SMALLCAPS:
                 n += 1 if core.upper() != 'YAHWEH' else 2
                 continue
-            ph = pronouncing.phones_for_word(core.lower()) if pronouncing else []
-            n += pronouncing.syllable_count(ph[0]) if ph else len(HY.inserted(core.lower()).split('-'))
+            phones = pronouncing.phones_for_word(core.lower()) if pronouncing else []
+            n += pronouncing.syllable_count(phones[0]) if phones else len(HYPHENATOR.inserted(core.lower()).split('-'))
     return n
 
 
 # -------------------------------------------------------------- word markup
-def lystr(s):
-    return '"' + s.replace('\\', '\\\\').replace('"', '\\"') + '"'
+def lystr(text):
+    return '"' + text.replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def curly(w):
+def curly(word):
     """Straight quotes -> typographic quotes, judged by position in the word."""
-    w = re.sub(r'^"', '“', w)
-    w = re.sub(r"^'(?=[A-Za-z=])", '‘', w)
-    w = re.sub(r'(?<=“)\'(?=[A-Za-z=])', '‘', w)
-    w = w.replace("'\"", '’ ”')     # nested close: ’ ”
-    w = w.replace('"', '”')
-    w = w.replace("'", '’')
-    return w
+    word = re.sub(r'^"', '“', word)
+    word = re.sub(r"^'(?=[A-Za-z=])", '‘', word)
+    word = re.sub(r'(?<=“)\'(?=[A-Za-z=])', '‘', word)
+    word = word.replace("'\"", '’ ”')     # nested close: ’ ”
+    word = word.replace('"', '”')
+    word = word.replace("'", '’')
+    return word
 
 
-def _text(s):
+def _text(text):
     """A run of plain text with LORD / GOD / YAHWEH set in small caps -> list of markup pieces."""
     out = []
     pat = re.compile(r"\b(%s)(?=\b|['’])" % '|'.join(SMALLCAPS))
     pos = 0
-    for m in pat.finditer(s):
-        if m.start() > pos:
-            out.append(lystr(s[pos:m.start()]))
-        word = m.group(1)
+    for match in pat.finditer(text):
+        if match.start() > pos:
+            out.append(lystr(text[pos:match.start()]))
+        word = match.group(1)
         out.append(lystr(word[0]))
         out.append('\\scs ' + lystr(word[1:]))
-        pos = m.end()
+        pos = match.end()
         # an 'S after a small-caps word is small caps too (LORD'S); 's stays lower case
-        sm = re.match("([’'])S\\b", s[pos:])
-        if sm:
+        possessive = re.match("([’'])S\\b", text[pos:])
+        if possessive:
             out.append(lystr('’'))
             out.append('\\scs ' + lystr('S'))
             pos += 2
-    if pos < len(s):
-        out.append(lystr(s[pos:]))
+    if pos < len(text):
+        out.append(lystr(text[pos:]))
     return out
 
 
 def _rest_after_caps(rest):
     """What follows a held small-caps word: GOD'S keeps its 'S in small caps (as _text does), the rest as text."""
-    sm = re.match("([’'])S\\b", rest)
-    return ([lystr('’'), '\\scs ' + lystr('S')] + _text(rest[2:])) if sm else _text(rest)
+    possessive = re.match("([’'])S\\b", rest)
+    return ([lystr('’'), '\\scs ' + lystr('S')] + _text(rest[2:])) if possessive else _text(rest)
 
 
 def _cat(pieces):
-    pieces = [p for p in pieces if p not in ('""',)]
+    pieces = [piece for piece in pieces if piece not in ('""',)]
     if len(pieces) == 1:
         return pieces[0]
     return '\\concat { ' + ' '.join(pieces) + ' }'
 
 
-def word_markup(w):
+def word_markup(word_text):
     """One pointed-text word -> markup (held mark, small caps, quotes)."""
-    if w == '—' or w == '—':
+    if word_text == '—' or word_text == '—':
         return '\\emptybar'
-    w = curly(w)
-    m = re.match(r'^([“‘]*)=(.*)$', w)
-    if not m:
-        return _cat(_text(w))
-    lead, word = m.groups()
-    vm = re.match(r'^((?:[yY](?=[aeiouAEIOU]))?[^%s]*)([%s])(.*)$' % (VOWEL, VOWEL), word)    # YAHWEH: the A
-    if not vm:
+    word_text = curly(word_text)
+    match = re.match(r'^([“‘]*)=(.*)$', word_text)
+    if not match:
+        return _cat(_text(word_text))
+    lead, word = match.groups()
+    vowel = re.match(r'^((?:[yY](?=[aeiouAEIOU]))?[^%s]*)([%s])(.*)$' % (VOWEL, VOWEL), word)    # YAHWEH: the A
+    if not vowel:
         return _cat(_text(lead + word))
-    pre, vow, post = vm.groups()
-    sc = re.match(r'^(%s)' % '|'.join(SMALLCAPS), word)
-    if sc:      # held small-caps word: mark goes over the small-cap vowel
-        cap = sc.group(1)
+    pre, vow, post = vowel.groups()
+    caps = re.match(r'^(%s)' % '|'.join(SMALLCAPS), word)
+    if caps:      # held small-caps word: mark goes over the small-cap vowel
+        cap = caps.group(1)
         return '\\held %s %s %s' % (
             _cat([lystr(lead + cap[0])] + (['\\scs ' + lystr(cap[1:cap.index(vow, 1)])] if cap.index(vow, 1) > 1 else [])),
             '\\scs ' + lystr(vow),
@@ -113,79 +113,79 @@ def line_markup(text):
     """Pointed text of one printed line -> the body of a \\line { } (without indentation)."""
     toks = tokens(text)
     segs, cur = [], []
-    for t in toks:
-        if t == '|':
+    for token in toks:
+        if token == '|':
             segs.append(cur)
             cur = []
         else:
-            cur.append(t)
+            cur.append(token)
     segs.append(cur)
 
     items = []          # dict(words, grp, bar)
-    for si, seg in enumerate(segs):
-        groups, g = [], []
-        for t in seg:
-            if t == '.':
-                groups.append(g)
-                g = []
+    for segment_index, seg in enumerate(segs):
+        groups, group = [], []
+        for token in seg:
+            if token == '.':
+                groups.append(group)
+                group = []
             else:
-                g.append(t)
-        groups.append(g)
+                group.append(token)
+        groups.append(group)
         split_bar = len(groups) > 1
         first = True
-        for g in groups:
-            if not g:
+        for group in groups:
+            if not group:
                 continue
-            if split_bar and si > 0 and syllables(g) >= 2:
-                items.append({'words': g, 'grp': True, 'bar': first})
+            if split_bar and segment_index > 0 and syllables(group) >= 2:
+                items.append({'words': group, 'grp': True, 'bar': first})
             else:
-                for k, w in enumerate(g):
-                    items.append({'words': [w], 'grp': False, 'bar': si > 0 and first and k == 0})
+                for index, word in enumerate(group):
+                    items.append({'words': [word], 'grp': False, 'bar': segment_index > 0 and first and index == 0})
             first = False
 
     out = []            # dict(mk, tail)
-    for it in items:
-        words = list(it['words'])
+    for item in items:
+        words = list(item['words'])
         prev_tail = out[-1]['tail'] if out else ''
         glue = prev_tail.endswith('-') and words[0].lstrip('=').startswith('-')     # split word: re- | -vives
         keep_hyphen = prev_tail.endswith('-') and not glue                        # hyphenated: loving- | kindness
         if glue:
             words[0] = re.sub(r'^(=?)-', r'\1', words[0])
         tail = words[-1]
-        mks = [word_markup(w) for w in words]
-        mk = ('\\grp \\line { ' + ' '.join(mks) + ' }') if it['grp'] else ' '.join(mks)
+        mks = [word_markup(word) for word in words]
+        markup = ('\\grp \\line { ' + ' '.join(mks) + ' }') if item['grp'] else ' '.join(mks)
         if glue or keep_hyphen:
             prev = out[-1]
             if glue:
                 prev['mk'] = _strip_hyphen(prev['mk'])
-            bar = '\\acpbarin ' if it['bar'] else ''
-            prev['mk'] = '\\concat { ' + prev['mk'] + ' ' + bar + mk + ' }'
+            bar = '\\acpbarin ' if item['bar'] else ''
+            prev['mk'] = '\\concat { ' + prev['mk'] + ' ' + bar + markup + ' }'
             prev['tail'] = tail
         else:
-            if it['bar']:
-                mk = '\\concat { \\acpbar ' + mk + ' }'
-            out.append({'mk': mk, 'tail': tail})
-    return ' '.join(o['mk'] for o in out)
+            if item['bar']:
+                markup = '\\concat { \\acpbar ' + markup + ' }'
+            out.append({'mk': markup, 'tail': tail})
+    return ' '.join(entry['mk'] for entry in out)
 
 
-def _strip_hyphen(mk):
+def _strip_hyphen(markup):
     """Remove the trailing hyphen of a split word from its markup."""
-    i = mk.rfind('-"')
+    i = markup.rfind('-"')
     if i < 0:
-        return mk
-    return mk[:i] + mk[i + 1:]
+        return markup
+    return markup[:i] + markup[i + 1:]
 
 
 # --------------------------------------------------------------- whole psalm
-def verse_lines(v):
+def verse_lines(verse):
     lines = []
-    for i, ln in enumerate(v['lines']):
-        body = line_markup(ln['text'])
+    for i, line in enumerate(verse['lines']):
+        body = line_markup(line['text'])
         if i == 0:
-            lead = '\\vstart %s ##%s' % (lystr(str(v['n'])), 't' if v['dagger'] else 'f')
-        elif ln['wrap']:
+            lead = '\\vstart %s ##%s' % (lystr(str(verse['n'])), 't' if verse['dagger'] else 'f')
+        elif line['wrap']:
             lead = "\\ind #'wrap"
-        elif ln['half'] == 1:
+        elif line['half'] == 1:
             lead = "\\ind #'flex"
         else:
             lead = "\\ind #'second"
@@ -193,18 +193,18 @@ def verse_lines(v):
     return lines
 
 
-def verse_markup(v):
+def verse_markup(verse):
     """One verse as its own block (page breaks fall between verses)."""
-    return '\\markup \\psalmtext {\n' + '\n'.join(verse_lines(v)) + '\n}'
+    return '\\markup \\psalmtext {\n' + '\n'.join(verse_lines(verse)) + '\n}'
 
 
 def single_block(blocks_title, verses):
     """Title (optional) and verses in one markup: used for images, which must not be split."""
     rows = []
-    for i, v in enumerate(verses):
+    for i, verse in enumerate(verses):
         if i:
             rows.append('  \\versegap')
-        rows += verse_lines(v)
+        rows += verse_lines(verse)
     text = '\\psalmtext {\n' + '\n'.join(rows) + '\n}'
     if not blocks_title:
         return '\\markup ' + text
@@ -218,14 +218,14 @@ def title_line(doc, show_latin=True):
 
 
 def title_markup(doc, show_latin=True):
-    t = '\\psalmtitle %s %s' % (lystr(doc['title']), lystr(doc['latin'] if (show_latin and doc.get('latin')) else ''))
-    return '\\markup { ' + t + ' }'
+    title = '\\psalmtitle %s %s' % (lystr(doc['title']), lystr(doc['latin'] if (show_latin and doc.get('latin')) else ''))
+    return '\\markup { ' + title + ' }'
 
 
 def psalm_markup(doc, first=None, last=None, title=True):
     """Markup blocks for a psalm, optionally limited to verses first..last."""
     blocks = [title_markup(doc)] if title else []
-    for v in doc['verses']:
-        if (first is None or v['n'] >= first) and (last is None or v['n'] <= last):
-            blocks.append(verse_markup(v))
+    for verse in doc['verses']:
+        if (first is None or verse['n'] >= first) and (last is None or verse['n'] <= last):
+            blocks.append(verse_markup(verse))
     return '\n'.join(blocks)

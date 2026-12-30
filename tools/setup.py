@@ -45,14 +45,14 @@ def settings_text(template, name, track='2', patronal='', optional_verses='sing'
         raise ValueError('track: 1 or 2')
     if optional_verses not in ('sing', 'leave out'):
         raise ValueError('optional verses: "sing" or "leave out"')
-    feast = next((f for f in FEASTS if f[1] == patronal), None)
+    feast = next((row for row in FEASTS if row[1] == patronal), None)
     if patronal and not feast:
         raise ValueError(f'no feast {patronal!r} with its own psalm; leave the patronal feast empty, or add it to parish.txt by hand')
-    out = re.sub(r'(?m)^name:.*$', lambda m: f'name:          {name}', template)
-    out = re.sub(r'(?m)^track:.*$', lambda m: f'track:         {track}', out)
-    out = re.sub(r'(?m)^optional_verses:.*$', lambda m: f'optional_verses: {optional_verses}', out)
+    out = re.sub(r'(?m)^name:.*$', lambda match: f'name:          {name}', template)
+    out = re.sub(r'(?m)^track:.*$', lambda match: f'track:         {track}', out)
+    out = re.sub(r'(?m)^optional_verses:.*$', lambda match: f'optional_verses: {optional_verses}', out)
     if feast:
-        out = re.sub(r'(?m)^# ?patronal:.*$', lambda m: f'patronal:      {feast[0]} {feast[1]} {feast[2]}', out)
+        out = re.sub(r'(?m)^# ?patronal:.*$', lambda match: f'patronal:      {feast[0]} {feast[1]} {feast[2]}', out)
     return out
 
 
@@ -64,11 +64,11 @@ def make_parish(name, track='2', patronal='', optional_verses='sing', target=TAR
     shutil.copytree(TEMPLATE, target, ignore=shutil.ignore_patterns('__pycache__', '.git'))
     sundays = os.path.join(target, 'sundays')    # (not in a fresh download of the template: git ignores sundays/)
     os.makedirs(sundays, exist_ok=True)
-    for f in os.listdir(sundays):                 # an example Sunday in the template isn't yours
-        if f.endswith('.txt'):
-            os.remove(os.path.join(sundays, f))
-    with open(os.path.join(target, 'parish.txt'), 'w', encoding='utf-8') as fh:
-        fh.write(text)
+    for entry in os.listdir(sundays):                 # an example Sunday in the template isn't yours
+        if entry.endswith('.txt'):
+            os.remove(os.path.join(sundays, entry))
+    with open(os.path.join(target, 'parish.txt'), 'w', encoding='utf-8') as file:
+        file.write(text)
     drawn = os.path.join(paths.CORE, 'site', 'notation')         # chants drawn already (without a parish folder)
     if os.path.isdir(drawn):
         shutil.copytree(drawn, os.path.join(target, 'site', 'notation'))    # (keeping their times: not redrawn)
@@ -87,9 +87,9 @@ def make_parish(name, track='2', patronal='', optional_verses='sing', target=TAR
 
 def ask(question, default='', choices=None):
     while True:
-        a = input(f'{question}{f" [{default}]" if default else ""}: ').strip() or default
-        if not choices or a in choices:
-            return a
+        answer = input(f'{question}{f" [{default}]" if default else ""}: ').strip() or default
+        if not choices or answer in choices:
+            return answer
         print('  one of: ' + ', '.join(choices))
 
 
@@ -100,8 +100,8 @@ def main():
     name = ask("The parish's name (as on a service leaflet)")
     track = ask('Season after Pentecost: which lectionary track do you use, 1 or 2?', '2', ['1', '2'])
     print('Patronal feast: the number from this list, or Enter for none.')
-    for i, (md, _, title) in enumerate(FEASTS, 1):
-        print(f'  {i:>2}  {title} ({md})')
+    for i, (month_day, _, title) in enumerate(FEASTS, 1):
+        print(f'  {i:>2}  {title} ({month_day})')
     n = ask('Patronal feast', '', [''] + [str(i) for i in range(1, len(FEASTS) + 1)])
     verses = ask('Verses the lectionary puts in brackets: sing, or leave out?', 'sing', ['sing', 'leave out'])
     for line in make_parish(name, track, FEASTS[int(n) - 1][1] if n else '', verses):
