@@ -1,36 +1,41 @@
 // ---------- Service planner (psalm builder + the rest of the service) ----------
-const SERVICES = [...new Set(Object.keys((D.service || {}).orders || {}).concat(["Eucharist", "Evensong", "Office", "Morning Prayer", "Evening Prayer"]))];
+const SERVICES = [...new Set(Object.keys((PAGE.service || {}).orders || {}).concat(["Eucharist", "Evensong", "Office", "Morning Prayer", "Evening Prayer"]))];
+// B: the planner's state. It and SV (10-service.js) keep their short names because parish plugins (plugin.js) use them.
 const B = {music: {}, date: "", name: "", label: "", year: "", service: "Eucharist", gloria: "auto", reprint: true, sung: false,
            psalms: [{spec: "", chants: [{name: "", from: ""}]}], status: "", log: "", files: [], existing: null,
            svc: {}, also: "", note: "", extra: {}, showOpt: new Set(), mode: (() => { try { return localStorage.getItem("precentor-mode") || "service"; } catch (e) { return "service"; } })()};
 function setMode(m) { B.mode = m; try { localStorage.setItem("precentor-mode", m); } catch (e) {} renderBuilder(); }
 function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); return ymd(d); }
-function calEntry(date) { return D.calendar.find(c => c.date === date); }
+function calEntry(date) { return PAGE.calendar.find(c => c.date === date); }
 // a psalm tone's intonation: on verse 1 only, unless set to every verse
 const intoneDefault = p => false;
 const intoneEvery = p => p.intonation ? p.intonation === "every" : intoneDefault(p);
 // verses the lectionary prints in brackets are optional: sung or not as parish.txt says, or as set per psalm
-const optOf = p => p && p.optional != null ? p.optional : !!D.parish.optional;
+const optOf = p => p && p.optional != null ? p.optional : !!PAGE.parish.optional;
+// "7-9" or "(10a)" from a citation -> [7, 8, 9] or [10]: the verses one part of it names (a part verse counts whole);
+// build.py's parse_verses reads citations the same way for the PDF
+function versesIn(part) {
+  const [first, last] = part.replace(/[()\sa-d]/g, "").split("-").map(Number), out = [];
+  for (let v = first; v <= (last || first); v++) out.push(v);
+  return out;
+}
 function optionalVerses(spec) {
   const m = String(spec || "").match(/:\s*([\d,\-()a-d\s]+)$/); if (!m) return [];
-  const out = [];
-  m[1].split(",").forEach(part => { part = part.trim(); if (!/^\(.*\)$/.test(part)) return;
-    const q = part.replace(/[()\sa-d]/g, "").split("-").map(Number); for (let v = q[0]; v <= (q[1] || q[0]); v++) out.push(v); });
-  return out;
+  return m[1].split(",").map(part => part.trim()).filter(part => /^\(.*\)$/.test(part)).flatMap(versesIn);
 }
 function resolveSpec(spec, optional = true) {
   spec = (spec || "").trim();
   let m = spec.match(/^canticle\s+(\d+)$/i);
-  if (m) return TX["Canticle_" + m[1]] ? [{id: "Canticle_" + m[1], verses: null}] : [];
+  if (m) return TEXTS["Canticle_" + m[1]] ? [{id: "Canticle_" + m[1], verses: null}] : [];
   m = spec.match(/^(?:psalm\s+)?(\d+)(?:\s*:?\s*part\s+(\w+)|\s+([A-Za-z]+))?(?:\s*:\s*([\d,\-()a-d\s]+))?$/i);
   if (!m) return [];
   const base = "Psalm_" + String(+m[1]).padStart(3, "0");
   let verses = null;
-  if (m[4]) { verses = []; m[4].split(",").forEach(p => { if (!optional && /^\s*\(.*\)\s*$/.test(p)) return; const q = p.replace(/[()\sa-d]/g, "").split("-").map(Number); for (let v = q[0]; v <= (q[1] || q[0]); v++) verses.push(v); }); }
+  if (m[4]) verses = m[4].split(",").filter(part => optional || !/^\s*\(.*\)\s*$/.test(part)).flatMap(versesIn);
   let ids = m[2] ? [base + "_Part_" + m[2]] : m[3] ? [base + "_V_" + m[3][0].toUpperCase() + m[3].slice(1).toLowerCase()]
-          : TX[base] ? [base] : D.texts.filter(t => t.id.startsWith(base + "_")).map(t => t.id);
-  ids = ids.filter(id => TX[id]);
-  if (verses) ids = ids.filter(id => TX[id].verses && verses.some(v => v >= TX[id].verses[0] && v <= TX[id].verses[1]));
+          : TEXTS[base] ? [base] : PAGE.texts.filter(t => t.id.startsWith(base + "_")).map(t => t.id);
+  ids = ids.filter(id => TEXTS[id]);
+  if (verses) ids = ids.filter(id => TEXTS[id].verses && verses.some(v => v >= TEXTS[id].verses[0] && v <= TEXTS[id].verses[1]));
   return ids.map(id => ({id, verses}));
 }
 function sundayText() {
@@ -53,7 +58,7 @@ function sundayText() {
       }
     });
     if (p.intonation && (p.intonation === "every") !== intoneDefault(p) && p.chants.some(c => /^tone[:\s]/i.test(c.name))) L.push(`intonation: ${p.intonation === "every" ? "every verse" : "first verse"}`);
-    if (optionalVerses(p.spec).length && p.optional != null && p.optional !== !!D.parish.optional) L.push(`optional: ${p.optional ? "yes" : "no"}           # ${p.optional ? "sing" : "leave out"} the verses in brackets`);
+    if (optionalVerses(p.spec).length && p.optional != null && p.optional !== !!PAGE.parish.optional) L.push(`optional: ${p.optional ? "yes" : "no"}           # ${p.optional ? "sing" : "leave out"} the verses in brackets`);
     if (p.daggers) L.push(`daggers: ${p.daggers.length ? p.daggers.join(", ") : "none"}            # this Sunday's †, in place of the text's`);
     Object.keys(p.pointing || {}).sort((a, b) => a - b).forEach(n => {      // this Sunday's pointing of a verse
       p.pointing[n].split("\n").forEach((l, i) => L.push(i ? "         " + l.trim() : "verse:   " + l));
@@ -127,7 +132,7 @@ async function setDate(date) {
   const c = calEntry(date);
   B.label = c ? c.label : ""; B.year = c ? c.year : "";
   const opts = c ? c.options.filter(o => o.texts.length) : [];
-  const pick = opts.find(o => o.track === "Track " + D.parish.track) || opts[0];
+  const pick = opts.find(o => o.track === "Track " + PAGE.parish.track) || opts[0];
   B.psalms = [{spec: pick ? pick.spec : "", chants: [{name: "", from: ""}], daggers: null}]; B.music = {};
   B.service = c && /Ash Wednesday|Good Friday|Maundy|Vigil/.test(c.label) ? c.label : "Eucharist";
   prefillService(date);
@@ -137,17 +142,17 @@ async function setDate(date) {
   }
   renderBuilder();
 }
-const TONE_NAMES = (D.tones || []).map(t => t.name);
-const TONE_OF = {}; (D.toneGroups || []).forEach(g => g.endings.forEach(n => TONE_OF[n.toLowerCase()] = g));
+const TONE_NAMES = (PAGE.tones || []).map(t => t.name);
+const TONE_OF = {}; (PAGE.toneGroups || []).forEach(g => g.endings.forEach(n => TONE_OF[n.toLowerCase()] = g));
 // a tone and then one of its endings, for a chant box (onpick gets e.g. "tone 1g2")
 function toneMenus(current, onpick) {
   const cur = (current || "").replace(/^tone[:\s]*/i, "").toLowerCase(), g = TONE_OF[cur];
-  const ends = {}; (D.tones || []).forEach(t => ends[t.name] = t);
-  return `<select onchange="const g = (D.toneGroups || [])[this.value]; if (g) (${onpick})('tone ' + g.endings[0])">
-      <option value="">${g ? "" : "tone…"}</option>${(D.toneGroups || []).map((x, i) => `<option value="${i}" ${x === g ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
+  const ends = {}; (PAGE.tones || []).forEach(t => ends[t.name] = t);
+  return `<select onchange="const g = (PAGE.toneGroups || [])[this.value]; if (g) (${onpick})('tone ' + g.endings[0])">
+      <option value="">${g ? "" : "tone…"}</option>${(PAGE.toneGroups || []).map((x, i) => `<option value="${i}" ${x === g ? "selected" : ""}>${esc(x.label)}</option>`).join("")}</select>
     ${g && g.endings.length > 1 ? `<select onchange="(${onpick})('tone ' + this.value)">${g.endings.map(n => `<option value="${esc(n)}" ${n.toLowerCase() === cur ? "selected" : ""}>ending ${esc(ends[n].ending)}</option>`).join("")}</select>` : ""}`;
 }
-function chantOptions() { return TONE_NAMES.map(t => `<option value="tone ${t}">plainchant psalm tone</option>`).join("") + D.chants.map(c => `<option value="${esc(c.id)}">${esc(CN(c.id))}${val(c, "mood").length ? " · " + esc(val(c, "mood").join(", ")) : ""}</option>`).join(""); }
+function chantOptions() { return TONE_NAMES.map(t => `<option value="tone ${t}">plainchant psalm tone</option>`).join("") + PAGE.chants.map(c => `<option value="${esc(c.id)}">${esc(CN(c.id))}${val(c, "mood").length ? " · " + esc(val(c, "mood").join(", ")) : ""}</option>`).join(""); }
 function renderBuilder() {
   if (!B.date && !B.started) { B.started = true; setDate(nextSunday()); return; }
   B.started = true;
@@ -171,7 +176,7 @@ function renderBuilder() {
     <div class="pgroup">
     ${B.existing !== null ? `<div class="card"><b style="font-weight:normal">${esc(B.name)}.txt already exists.</b> <span class="link" onclick="loadExisting()">Load it</span> or carry on to replace it.</div>` : ""}
     ${c && c.options.length ? `<p class="count" style="margin:2px 0 12px">Appointed: ${c.options.map(o =>
-      `<span class="link" onclick="usePsalm('${esc(o.spec)}')">${o.track ? esc(o.track) + ": " : ""}${/^\d/.test(o.spec) ? "Psalm " : ""}${esc(o.spec)}</span>${o.texts.length ? "" : ` <span class="hint">(${/^\d/.test(o.spec) ? esc(o.error || "no text yet") : "not in the library yet"})</span>`}`).join(" · ")}${info("Click one to use it." + (D.parish.name ? " " + D.parish.name + " uses" : " Default:") + " Track " + D.parish.track + " after Pentecost (parish.txt).")}</p>` : ""}
+      `<span class="link" onclick="usePsalm('${esc(o.spec)}')">${o.track ? esc(o.track) + ": " : ""}${/^\d/.test(o.spec) ? "Psalm " : ""}${esc(o.spec)}</span>${o.texts.length ? "" : ` <span class="hint">(${/^\d/.test(o.spec) ? esc(o.error || "no text yet") : "not in the library yet"})</span>`}`).join(" · ")}${info("Click one to use it." + (PAGE.parish.name ? " " + PAGE.parish.name + " uses" : " Default:") + " Track " + PAGE.parish.track + " after Pentecost (parish.txt).")}</p>` : ""}
     ${B.psalms.map((p, pi) => psalmBlock(p, pi, recent)).join("")}
     <p class="addmore"><span class="link" onclick="addPsalm()">+ another psalm</span></p>
     </div>
@@ -248,7 +253,7 @@ function pointedHTML(body, verses, pi, textId) {
   // textId given too (with the launcher): ✎ beside a verse edits its pointing there and then
   const vn = (n, dag) => pi === undefined || n === "" ? `<span class="vn">${dag ? "† " : ""}${esc(n)}</span>`
     : `<span class="vn vclick" title="click: † on this verse or off (this file only)" onclick="toggleDagger(${pi}, ${n})">${dag ? "† " : ""}${esc(n)}</span>`;
-  const t = textId && D.texts.find(x => x.id === textId);
+  const t = textId && PAGE.texts.find(x => x.id === textId);
   const own = n => pi !== undefined && (B.psalms[pi].pointing || {})[n];
   const pen = n => t && SERVER && n !== "" ? (own(n) ? ' <span class="changed" title="Pointed differently for this service">✱</span>' : "") +
     ` <span class="link pen" title="Change this verse's pointing for this service" onclick="startEdit(${JSON.stringify(n)}, '${esc(textId)}', renderBuilder, {pi: ${pi}})">✎</span>` : "";
@@ -276,7 +281,7 @@ function fitReport(p, pi) {
   const out = [];
   chants.forEach((c, i) => {
     if (i > 0 && !c.from) { out.push(`<span class="warn">⚠ say from which verse ${esc(CN(c.name))} starts</span>`); return; }
-    const to = i + 1 < chants.length ? (chants[i + 1].from || 1e9) : 1e9, ch = C[c.name];
+    const to = i + 1 < chants.length ? (chants[i + 1].from || 1e9) : 1e9, ch = CHANTS[c.name];
     const vs = verses.filter(v => v[0] >= c.from && v[0] < to);
     if (!ch || !vs.length) return;
     if (ch.quad) {                                 // four verses to the chant; a psalm may end partway (the book says where)
@@ -295,8 +300,8 @@ function fitReport(p, pi) {
 function textBody(res, p) {
   // p given: with that psalm's pointing for this service in place of the text's (B.psalms[pi].pointing)
   const own = n => p && p.pointing && p.pointing[n] && parseVerseBlock(p.pointing[n]);
-  return res.map(r => ({id: r.id, title: TX[r.id].title,
-    body: TX[r.id].body.filter(v => !r.verses || r.verses.includes(v[0])).map(v => own(v[0]) || v)}));
+  return res.map(r => ({id: r.id, title: TEXTS[r.id].title,
+    body: TEXTS[r.id].body.filter(v => !r.verses || r.verses.includes(v[0])).map(v => own(v[0]) || v)}));
 }
 
 // quick preview of the whole page, without LilyPond
@@ -312,19 +317,19 @@ function quickPreview() {
       seg.body.forEach((v, vi) => {
         const starts = chants.filter((c, i) => (i === 0 && pi >= 0 && si === 0 && vi === 0) || (c.from === v[0]));
         starts.forEach(c => { out.push(musicHTML(c.name, c.shift)); lastMusic = c; });
-        if (vi === 0) out.push(`<h2 style="font-weight:normal;margin:10px 0 0">${esc(seg.title)} <span class="latin">${esc(TX[seg.id].latin)}</span></h2>`);
+        if (vi === 0) out.push(`<h2 style="font-weight:normal;margin:10px 0 0">${esc(seg.title)} <span class="latin">${esc(TEXTS[seg.id].latin)}</span></h2>`);
         out.push(pointedHTML([v]));
       });
     });
   });
-  const lastText = (() => { const p = [...B.psalms].reverse().find(p => resolveSpec(p.spec, optOf(p)).length); const r = p ? resolveSpec(p.spec, optOf(p)) : []; return r.length ? TX[r[r.length - 1].id] : null; })();
-  if (gl && D.gloria.length && !(lastText && lastText.noGloria)) out.push(pointedHTML(D.gloria));     // the Te Deum and others take none
+  const lastText = (() => { const p = [...B.psalms].reverse().find(p => resolveSpec(p.spec, optOf(p)).length); const r = p ? resolveSpec(p.spec, optOf(p)) : []; return r.length ? TEXTS[r[r.length - 1].id] : null; })();
+  if (gl && PAGE.gloria.length && !(lastText && lastText.noGloria)) out.push(pointedHTML(PAGE.gloria));     // the Te Deum and others take none
   return out.join("") || '<p class="hint">Choose a psalm to see it here.</p>';
 }
 function musicHTML(name, shift = 0) {
   const tm = name.match(/^tone[:\s]+(.+)$/i);
   if (tm) return `<div class="pv-music"><div class="pv-credit">Tone ${esc(tm[1])}</div><p class="hint">(The tone and the first verse set to it appear in the PDF.)</p></div>`;
-  const c = C[name];
+  const c = CHANTS[name];
   if (!c) return `<p class="hint">${esc(name)}: not in the catalog</p>`;
   const mine = (B.music || {})[c.id];
   return `<div class="pv-music"><div class="pv-credit">${esc(c.composer)}${c.years ? " (" + esc(c.years) + ")" : ""}</div>
@@ -349,7 +354,7 @@ function serviceImg(id, shift, mine) {
     TRANS[k] = j.img;
     document.querySelectorAll(`img[data-trans="${CSS.escape(k)}"]`).forEach(el => { el.src = j.img; el.style.opacity = 1; });
   });
-  return `<img data-trans="${esc(k)}" src="${esc(chantImg(C[id]))}" alt="${esc(id)}" style="opacity:.35">`;
+  return `<img data-trans="${esc(k)}" src="${esc(chantImg(CHANTS[id]))}" alt="${esc(id)}" style="opacity:.35">`;
 }
 // a chant transposed, drawn by the launcher once and kept: an <img> filled in when the picture comes
 const TRANS = {};
@@ -361,7 +366,7 @@ function transposedImg(id, shift) {
     TRANS[k] = j.img;
     document.querySelectorAll(`img[data-trans="${CSS.escape(k)}"]`).forEach(el => { el.src = j.img; el.style.opacity = 1; });
   });
-  return `<img data-trans="${esc(k)}" src="${esc(chantImg(C[id]))}" alt="${esc(id)}" style="opacity:.35">`;
+  return `<img data-trans="${esc(k)}" src="${esc(chantImg(CHANTS[id]))}" alt="${esc(id)}" style="opacity:.35">`;
 }
 // one job at a time: while the launcher checks or builds, the buttons wait (a second click does nothing)
 async function busy(fn) {
@@ -383,42 +388,42 @@ async function pdfPreviewNow() {
 }
 
 // chant picker
-const P = {pi: 0, ci: 0, q: "", moods: new Set(), mode: "", key: "", sd: "", minRating: 0, pin: "", tone: ""};
+const PICKER = {pi: 0, ci: 0, q: "", moods: new Set(), mode: "", key: "", sd: "", minRating: 0, pin: "", tone: ""};
 SORTS.picker = {levels: sortLevels("picker", [{f: "match", d: -1}, {f: "rating", d: -1}, {f: "stale", d: 1}]), render: () => renderPicker()};
 function openPicker(pi, ci) {
-  P.pi = pi; P.ci = ci;
+  PICKER.pi = pi; PICKER.ci = ci;
   dlg.classList.add("wide");
   renderPicker(); dlg.showModal();
 }
 function renderPicker() {
-  const p = B.psalms[P.pi];
+  const p = B.psalms[PICKER.pi];
   const res = resolveSpec(p.spec, optOf(p));
   const mood = overlapMoods(res.map(r => r.id), res.length && res[0].verses);
   const recent = recentChants(B.date);
-  let list = D.chants.map(c => ({c, ...score(mood, val(c, "mood"))})).filter(({c}) => {
+  let list = PAGE.chants.map(c => ({c, ...score(mood, val(c, "mood"))})).filter(({c}) => {
     const m = val(c, "mood"), r = val(c, "rating") || 0;
-    if (P.q && !(c.id + " " + c.composer + " " + c.label).toLowerCase().includes(P.q)) return false;
-    if (P.moods.size && ![...P.moods].some(t => m.includes(t))) return false;
-    if (P.mode === "other" ? ["Major", "Minor"].includes(c.mode) : P.mode && c.mode !== P.mode) return false;
-    if (P.key && keyName(c) !== P.key) return false;
-    if (P.sd && P.sd !== sdCode(c)) return false;
-    return r >= P.minRating && pinFilter(c, P.pin);
+    if (PICKER.q && !(c.id + " " + c.composer + " " + c.label).toLowerCase().includes(PICKER.q)) return false;
+    if (PICKER.moods.size && ![...P.moods].some(t => m.includes(t))) return false;
+    if (PICKER.mode === "other" ? ["Major", "Minor"].includes(c.mode) : PICKER.mode && c.mode !== PICKER.mode) return false;
+    if (PICKER.key && keyName(c) !== PICKER.key) return false;
+    if (PICKER.sd && PICKER.sd !== sdCode(c)) return false;
+    return r >= PICKER.minRating && pinFilter(c, PICKER.pin);
   });
   list.sort(sortCompare(SORTS.picker.levels, x => x.c));
   $("#dlgbody").innerHTML = `<h2 style="font-weight:normal;margin:6px 0">Choose a chant for ${esc(p.spec ? "Psalm " + p.spec : "this psalm")}
       ${mood.length ? '<span style="font-size:15px">' + mood.map(m => chip(m)).join(" ") + "</span>" : ""}</h2>
     <div class="pick"><div>
-      <input type="search" id="pq" placeholder="Composer or chant" value="${esc(P.q)}" style="width:100%">
-      <h3 class="hint" style="margin:10px 0 4px">Mood</h3>${D.vocabulary.map(g => `<div class="row" style="margin-bottom:5px">${g.tags.map(t =>
-        `<button class="chip g-${esc(g.group)} ${P.moods.has(t) ? "on" : ""}" data-pm="${esc(t)}">${esc(t)}</button>`).join("")}</div>`).join("")}
-      <h3 class="hint" style="margin:10px 0 4px">Key</h3><select id="pkey"><option value="">any</option>${KEYS_PRESENT.map(k => `<option ${P.key === k ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
-      <h3 class="hint" style="margin:10px 0 4px">Mode</h3><select id="pmode"><option value="">any</option>${["Major", "Minor"].map(m => `<option ${P.mode === m ? "selected" : ""}>${m}</option>`).join("")}<option value="other" ${P.mode === "other" ? "selected" : ""}>modal / other</option></select>
-      <h3 class="hint" style="margin:10px 0 4px">Single, double or quadruple</h3><select id="psd"><option value="">any</option><option value="s" ${P.sd === "s" ? "selected" : ""}>single</option><option value="d" ${P.sd === "d" ? "selected" : ""}>double</option><option value="q" ${P.sd === "q" ? "selected" : ""}>quadruple</option></select>
-      <h3 class="hint" style="margin:10px 0 4px">Pinned</h3><select id="ppin">${[["", "all chants"], ["favorite", "favorites"], ["to try", "to try"], ["to check", "to check"]].map(([v, l]) => `<option value="${v}" ${P.pin === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-      <h3 class="hint" style="margin:10px 0 4px">Rating at least</h3><select id="prt"><option value="0">any</option>${[1, 2, 3, 4, 5].map(n => `<option ${P.minRating === n ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <input type="search" id="pq" placeholder="Composer or chant" value="${esc(PICKER.q)}" style="width:100%">
+      <h3 class="hint" style="margin:10px 0 4px">Mood</h3>${PAGE.vocabulary.map(g => `<div class="row" style="margin-bottom:5px">${g.tags.map(t =>
+        `<button class="chip g-${esc(g.group)} ${PICKER.moods.has(t) ? "on" : ""}" data-pm="${esc(t)}">${esc(t)}</button>`).join("")}</div>`).join("")}
+      <h3 class="hint" style="margin:10px 0 4px">Key</h3><select id="pkey"><option value="">any</option>${KEYS_PRESENT.map(k => `<option ${PICKER.key === k ? "selected" : ""}>${esc(k)}</option>`).join("")}</select>
+      <h3 class="hint" style="margin:10px 0 4px">Mode</h3><select id="pmode"><option value="">any</option>${["Major", "Minor"].map(m => `<option ${PICKER.mode === m ? "selected" : ""}>${m}</option>`).join("")}<option value="other" ${PICKER.mode === "other" ? "selected" : ""}>modal / other</option></select>
+      <h3 class="hint" style="margin:10px 0 4px">Single, double or quadruple</h3><select id="psd"><option value="">any</option><option value="s" ${PICKER.sd === "s" ? "selected" : ""}>single</option><option value="d" ${PICKER.sd === "d" ? "selected" : ""}>double</option><option value="q" ${PICKER.sd === "q" ? "selected" : ""}>quadruple</option></select>
+      <h3 class="hint" style="margin:10px 0 4px">Pinned</h3><select id="ppin">${[["", "all chants"], ["favorite", "favorites"], ["to try", "to try"], ["to check", "to check"]].map(([v, l]) => `<option value="${v}" ${PICKER.pin === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <h3 class="hint" style="margin:10px 0 4px">Rating at least</h3><select id="prt"><option value="0">any</option>${[1, 2, 3, 4, 5].map(n => `<option ${PICKER.minRating === n ? "selected" : ""}>${n}</option>`).join("")}</select>
       <h3 class="hint" style="margin:10px 0 4px">Sort</h3>${sortControl("picker", true)}
-      <h3 class="hint" style="margin:14px 0 4px">Or a plainchant tone</h3><div id="ptone">${toneMenus(P.tone, "t => { P.tone = t; renderPicker(); }")}</div>
-      ${P.tone ? `<p style="margin:6px 0 0"><button class="small primary" onclick="pickChant(P.tone)">Use ${esc(P.tone)}</button> <button class="small play" onclick="playTone(P.tone.replace(/^tone /, ''), this)">▶ Play</button></p>` : ""}
+      <h3 class="hint" style="margin:14px 0 4px">Or a plainchant tone</h3><div id="ptone">${toneMenus(PICKER.tone, "t => { PICKER.tone = t; renderPicker(); }")}</div>
+      ${PICKER.tone ? `<p style="margin:6px 0 0"><button class="small primary" onclick="pickChant(PICKER.tone)">Use ${esc(PICKER.tone)}</button> <button class="small play" onclick="playTone(PICKER.tone.replace(/^tone /, ''), this)">▶ Play</button></p>` : ""}
     </div><div>
       <p class="count">${list.length} chants</p>
       ${list.slice(0, 80).map(({c, hits}) => `<div class="item">
@@ -432,17 +437,17 @@ function renderPicker() {
       </div>`).join("")}
       ${list.length > 80 ? '<p class="hint">Showing the first 80: narrow the filters to see others.</p>' : ""}
     </div></div>`;
-  $("#pq").oninput = e => { P.q = e.target.value.toLowerCase(); renderPicker(); setTimeout(() => { const el = $("#pq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 0); };
-  document.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { const t = b.dataset.pm; P.moods.has(t) ? P.moods.delete(t) : P.moods.add(t); renderPicker(); });
-  $("#pkey").onchange = e => { P.key = e.target.value; renderPicker(); };
-  $("#pmode").onchange = e => { P.mode = e.target.value; renderPicker(); };
-  $("#psd").onchange = e => { P.sd = e.target.value; renderPicker(); };
-  $("#prt").onchange = e => { P.minRating = +e.target.value; renderPicker(); };
-  $("#ppin").onchange = e => { P.pin = e.target.value; renderPicker(); };
+  $("#pq").oninput = e => { PICKER.q = e.target.value.toLowerCase(); renderPicker(); setTimeout(() => { const el = $("#pq"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); }, 0); };
+  document.querySelectorAll("[data-pm]").forEach(b => b.onclick = () => { const t = b.dataset.pm; PICKER.moods.has(t) ? PICKER.moods.delete(t) : PICKER.moods.add(t); renderPicker(); });
+  $("#pkey").onchange = e => { PICKER.key = e.target.value; renderPicker(); };
+  $("#pmode").onchange = e => { PICKER.mode = e.target.value; renderPicker(); };
+  $("#psd").onchange = e => { PICKER.sd = e.target.value; renderPicker(); };
+  $("#prt").onchange = e => { PICKER.minRating = +e.target.value; renderPicker(); };
+  $("#ppin").onchange = e => { PICKER.pin = e.target.value; renderPicker(); };
 }
 function pickChant(id) {
   stopPlay();
-  B.psalms[P.pi].chants[P.ci].name = id; B.psalms[P.pi].chants[P.ci].shift = 0;
+  B.psalms[PICKER.pi].chants[PICKER.ci].name = id; B.psalms[PICKER.pi].chants[PICKER.ci].shift = 0;
   dlg.close(); dlg.classList.remove("wide");
   renderBuilder();
 }
@@ -455,12 +460,12 @@ async function useInBuilder(id) {
 function psalmBlock(p, pi, recent) {
   const res = resolveSpec(p.spec, optOf(p)), opt = optionalVerses(p.spec);
   const mood = overlapMoods(res.map(r => r.id), res.length && res[0].verses);
-  const sg = mood.length ? D.chants.map(ch => ({ch, ...score(mood, val(ch, "mood"))})).filter(x => x.s > 0 && !recent.has(x.ch.id))
+  const sg = mood.length ? PAGE.chants.map(ch => ({ch, ...score(mood, val(ch, "mood"))})).filter(x => x.s > 0 && !recent.has(x.ch.id))
     .sort((a, b) => b.s - a.s || (val(b.ch, "rating") || 0) - (val(a.ch, "rating") || 0) || lastUsed(a.ch.id).localeCompare(lastUsed(b.ch.id))).slice(0, 8) : [];
   return `<div class="card">
     <div class="moodrow"><span class="plabel">Psalm</span> <input type="text" class="fill" data-todo="${B.psalms.length > 1 ? "Psalm " + (pi + 1) : "Psalm"}" value="${esc(p.spec)}" placeholder="e.g. 70, 72:1-7,18-19, 119 Aleph" style="width:260px"
       onchange="Object.assign(B.psalms[${pi}], {spec: this.value, daggers: null, optional: null, pointing: null}); renderBuilder()">
-      ${res.length ? res.map(r => `<span class="link" onclick="goText('${esc(r.id)}')">${esc(TX[r.id].title)}</span>`).join(", ") : (p.spec ? '<span class="hint">no matching text</span>' : "")}
+      ${res.length ? res.map(r => `<span class="link" onclick="goText('${esc(r.id)}')">${esc(TEXTS[r.id].title)}</span>`).join(", ") : (p.spec ? '<span class="hint">no matching text</span>' : "")}
       ${mood.map(m => chip(m)).join(" ")}
       ${B.psalms.length > 1 ? `<span class="link" style="margin-left:auto" onclick="B.psalms.splice(${pi},1); renderBuilder()">remove</span>` : ""}</div>
     ${p.chants.some(c => /^tone[:\s]/i.test(c.name)) ? `<div class="moodrow"><label class="hint"><input type="checkbox" ${intoneEvery(p) ? "checked" : ""} onchange="B.psalms[${pi}].intonation=this.checked ? 'every' : 'first'; renderBuilder()"> sing the tone's intonation on every verse (otherwise on verse 1 only)</label></div>` : ""}
@@ -469,7 +474,7 @@ function psalmBlock(p, pi, recent) {
       <p class="hint" style="margin:6px 0 0">Click a verse number to put a † (second half again) on it or take it off, for this file only (the psalm text keeps its own).${SERVER ? " ✎ beside a verse changes its pointing for this service (✱ marks one changed); the text's own pointing is changed on the Psalms tab." : ""}${p.daggers ? ` <span class="link" onclick="B.psalms[${pi}].daggers=null; renderBuilder()">back to the text's own †</span>` : ""}</p>
       ${textBody(res, p).map(seg => `<div class="hint" style="margin-top:6px">${esc(seg.title)}</div>` + pointedHTML(withDaggers(seg.body, p.daggers), null, pi, seg.id)).join("")}</details>` : ""}
     ${B.choir === false ? '<p class="hint" style="margin:6px 0">No choir this week: the psalm is said, so no chant (untick <i>no choir</i> under Options to choose one).</p>' : p.chants.map((c, ci) => {
-      const ch = C[c.name];
+      const ch = CHANTS[c.name];
       return `<div class="moodrow"><span class="plabel">${ci === 0 ? "Chant" : "then"}</span> <input type="text" class="fill" data-todo="${esc((ci ? "Chant from v. " + (c.from || "?") : "Chant") + (p.spec ? " (Psalm " + p.spec + ")" : ""))}" list="chantlist" value="${esc(c.name)}" placeholder="chant, or e.g. tone 7a" style="width:170px"
         onchange="{ const r = /^tone[:\\s]/i.test(this.value.trim()) ? {name: this.value.trim(), shift: 0} : chantRef(this.value); B.psalms[${pi}].chants[${ci}].name=r.name; B.psalms[${pi}].chants[${ci}].shift=r.shift; renderBuilder(); }">
         <button class="small" onclick="openPicker(${pi}, ${ci})">Choose…</button>

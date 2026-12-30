@@ -30,7 +30,7 @@ function actionRow(c, editing, details) {
 function editBox(c) {
   const mood = val(c, "mood"), r = val(c, "rating");
   return `<div class="edit">
-    ${D.vocabulary.map(g => `<div class="moodpick">${g.tags.map(t => `<button class="chip g-${esc(g.group)} ${mood.includes(t) ? "on" : ""}" onclick="toggleMood('${esc(c.id)}','${esc(t)}')">${esc(t)}</button>`).join("")}</div>`).join("")}
+    ${PAGE.vocabulary.map(g => `<div class="moodpick">${g.tags.map(t => `<button class="chip g-${esc(g.group)} ${mood.includes(t) ? "on" : ""}" onclick="toggleMood('${esc(c.id)}','${esc(t)}')">${esc(t)}</button>`).join("")}</div>`).join("")}
     <div class="rate">Rating: ${starPicker(c.id, r)}</div>
     <textarea placeholder="Notes on its character" onchange="setEdit('${esc(c.id)}','notes', this.value)">${esc(val(c, "notes"))}</textarea>
     <p style="margin:8px 0 0"><button class="small" onclick="closeEdit('${esc(c.id)}')">Done</button></p>
@@ -46,7 +46,7 @@ function starPicker(id, r) {
       onclick="rate('${q}', null)" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); rate('${q}', null); }">clear</span>` : ""}`;
 }
 function rate(id, n) {
-  if (n != null && val(C[id], "rating") === n) n = null;
+  if (n != null && val(CHANTS[id], "rating") === n) n = null;
   setEdit(id, "rating", n);
   refreshCard(id);
   const b = document.querySelector(`#card-${CSS.escape(id)} .starpick .star[data-n="${n || 1}"]`);
@@ -97,7 +97,7 @@ function toggleEdit(id) {
 function openEdit(id) { if (!openEdits.has(id)) toggleEdit(id); }
 function closeEdit(id) { shutPanel(id, () => openEdits.delete(id)); }
 function toggleMood(id, t) {
-  const m = val(C[id], "mood").slice(), i = m.indexOf(t);
+  const m = val(CHANTS[id], "mood").slice(), i = m.indexOf(t);
   if (i >= 0) m.splice(i, 1); else m.push(t);
   setEdit(id, "mood", m); refreshCard(id);
 }
@@ -105,7 +105,7 @@ function refreshCard(id) {
   const just = JUST;
   document.querySelectorAll("#card-" + CSS.escape(id)).forEach(el => {
     JUST = just;
-    el.outerHTML = chantCard(C[id], {editing: openEdits.has(id)}).replace('class="card opening"', 'class="card "');
+    el.outerHTML = chantCard(CHANTS[id], {editing: openEdits.has(id)}).replace('class="card opening"', 'class="card "');
   });
   slideOpen();
 }
@@ -115,7 +115,7 @@ function showUses(id) {
     `<tr><td>${esc(h.date)}</td><td>${esc(textTitle[h.text] || h.text)} ${esc(h.verses)}</td><td class="hint">${esc(h.note)}</td></tr>`).join("")}</table>`;
   dlg.showModal();
 }
-function showChant(id) { $("#dlgbody").innerHTML = chantCard(C[id], {editing: openEdits.has(id)}); dlg.showModal(); }
+function showChant(id) { $("#dlgbody").innerHTML = chantCard(CHANTS[id], {editing: openEdits.has(id)}); dlg.showModal(); }
 
 // ---------- keys ----------
 // semitones above C of a letter and its accidental (# or ♯ a sharp, b or ♭ a flat): Cb is -1, B# 12
@@ -148,31 +148,31 @@ function keyAt(c, shift) {
   return t + " " + (m0.startsWith("min") ? "minor" : m0.startsWith("maj") || !m0 ? "major" : MODES[m0.slice(0, 3)] || m0);
 }
 function shiftWords(s) { return s ? `${s > 0 ? "up" : "down"} ${Math.abs(s)}` : ""; }
-function CN(id) { return (C[id] && C[id].label) || id; }
+function CN(id) { return (CHANTS[id] && CHANTS[id].label) || id; }
 // your notes, with the chants they mention by file name (Turle-2, or an old name such as Turle-5) named as on screen
 let NOTE_REFS = null;
 function notesHTML(text, links = true) {
   if (!NOTE_REFS) {
-    const names = Object.keys(C).concat(Object.keys(D.aliases || {})).filter(n => /\d$/.test(n))   // Turle-2, not a bare surname
+    const names = Object.keys(CHANTS).concat(Object.keys(PAGE.aliases || {})).filter(n => /\d$/.test(n))   // Turle-2, not a bare surname
       .sort((a, b) => b.length - a.length);
     const escRe = n => n.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
     NOTE_REFS = names.length ? new RegExp("(?<![\\w-])(" + names.map(escRe).join("|") + ")(?![\\w-])", "g") : null;
   }
   const html = esc(text);
   return NOTE_REFS ? html.replace(NOTE_REFS, m => {
-    const r = chantRef(m), label = CN(r.name) + (r.shift ? ` (in ${keyAt(C[r.name], r.shift)})` : "");
-    return links && C[r.name] ? `<span class="link" title="${esc(m)}" onclick="showChant('${esc(r.name)}')">${esc(label)}</span>` : `<span title="${esc(m)}">${esc(label)}</span>`;
+    const r = chantRef(m), label = CN(r.name) + (r.shift ? ` (in ${keyAt(CHANTS[r.name], r.shift)})` : "");
+    return links && CHANTS[r.name] ? `<span class="link" title="${esc(m)}" onclick="showChant('${esc(r.name)}')">${esc(label)}</span>` : `<span title="${esc(m)}">${esc(label)}</span>`;
   }) : html;
 }
 const notesBox = (text, links = true) => text ? `<div class="notes"><span class="nlabel">Notes</span>${notesHTML(text, links)}</div>` : "";
 function chantRef(text) {           // 'Turle-2 down 2' -> {name: 'Turle-2', shift: -2}; an old name is the chant it copied
   const t = String(text || "").trim(), m = t.match(/^(.*?)\s+(up|down)\s+(\d+)$/i);
   let name = m ? m[1].trim() : t, shift = m ? +m[3] * (m[2].toLowerCase() === "up" ? 1 : -1) : 0;
-  const a = (D.aliases || {})[name];
+  const a = (PAGE.aliases || {})[name];
   if (a) { name = a[0]; shift += a[1]; }
   return {name, shift};
 }
-function chantText(text) { const r = chantRef(text); return C[r.name] ? CN(r.name) + (r.shift ? ` (in ${keyAt(C[r.name], r.shift)})` : "") : text; }
+function chantText(text) { const r = chantRef(text); return CHANTS[r.name] ? CN(r.name) + (r.shift ? ` (in ${keyAt(CHANTS[r.name], r.shift)})` : "") : text; }
 // single, double or quadruple (four verses to the chant)
 function sdName(c) { return c.quad ? "quadruple" : c.double ? "double" : "single"; }
 function sdCode(c) { return c.quad ? "q" : c.double ? "d" : "s"; }
@@ -188,7 +188,7 @@ function keyRank(c, fifths) {
   const pos = fifths ? (((minor ? (p + 3) % 12 : p) * 7) % 12) : p;
   return pos * 10 + (minor ? 1 : modal ? 2 : 0);
 }
-const KEYS_PRESENT = [...new Set(D.chants.slice().sort((a, b) => keyRank(a, false) - keyRank(b, false)).map(keyName))];
+const KEYS_PRESENT = [...new Set(PAGE.chants.slice().sort((a, b) => keyRank(a, false) - keyRank(b, false)).map(keyName))];
 
 // ---------- sorting: several levels, "sort by …, then by …", each ascending or descending ----------
 // a composer's years as the catalog gives them: '1768-1814', 'c. 1664-1717', '1770/1-1833', 'b. 1934', '?-1682', '1835-?'
@@ -221,10 +221,10 @@ const PINS = [["favorite", heart(true), heart(false), "favorite"], ["to try", pu
 const pinMarks = c => PINS.filter(([p]) => pinned(c, p)).map(([, on]) => on).join(" ");
 const pinned = (c, p) => (val(c, "pins") || []).includes(p);
 function togglePin(id, p) {
-  const cur = val(C[id], "pins") || [];
+  const cur = val(CHANTS[id], "pins") || [];
   setEdit(id, "pins", cur.includes(p) ? cur.filter(x => x !== p) : PINS.map(x => x[0]).filter(x => x === p || cur.includes(x)));
-  document.querySelectorAll(`[data-pins="${CSS.escape(id)}"]`).forEach(el => el.outerHTML = pinButtons(C[id]));
-  if (!$("#tab-chants").hidden && !CV.tones) renderChants();          // the marks in its row
+  document.querySelectorAll(`[data-pins="${CSS.escape(id)}"]`).forEach(el => el.outerHTML = pinButtons(CHANTS[id]));
+  if (!$("#tab-chants").hidden && !CHANT_VIEW.tones) renderChants();          // the marks in its row
 }
 function pinButtons(c) {
   return `<span data-pins="${esc(c.id)}" style="float:right;margin-right:6px">${PINS.map(([p, on, off, label]) =>
@@ -235,7 +235,7 @@ const srcShort = c => { const s = c.source || "", m = s.match(/New Cathedral Psa
 // the book a chant comes from, for the Source filter and the headings when sorted by source
 const SOURCE_GROUPS = ["The Anglican Chant Psalter (1987)", "The New Cathedral Psalter Chants (1909)", "Other sources", "Source not given"];
 const srcGroup = c => SOURCE_GROUPS[/^ACP/.test(c.source || "") ? 0 : /New Cathedral/i.test(c.source || "") ? 1 : c.source ? 2 : 3];
-const SOURCES_PRESENT = SOURCE_GROUPS.filter(g => D.chants.some(c => srcGroup(c) === g));
+const SOURCES_PRESENT = SOURCE_GROUPS.filter(g => PAGE.chants.some(c => srcGroup(c) === g));
 const pinFilter = (c, want) => !want || pinned(c, want);
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 const modeRank = c => /^maj/i.test(c.mode || "") ? 0 : /^min/i.test(c.mode || "") ? 1 : 2;
@@ -312,12 +312,12 @@ function sortAdd(view) {
 }
 
 // ---------- chants tab ----------
-const F = {moods: new Set(), mode: "", sd: "", key: "", src: "", minRating: 0, q: "", pin: ""};
+const CHANT_FILTER = {moods: new Set(), mode: "", sd: "", key: "", src: "", minRating: 0, q: "", pin: ""};
 SORTS.chants = {levels: sortLevels("chants", [{f: "composer", d: 1}]), render: () => { $("#sortbox").innerHTML = sortControl("chants", false); renderChants(); }};
 function renderChantsShell() {
   $("#tab-chants").innerHTML = `${layoutOpen("chants")}
     <input type="search" id="q" placeholder="Composer or chant" class="paneq">
-    <h3>Mood</h3>${D.vocabulary.map(g => `<div class="row" style="margin-bottom:5px">${g.tags.map(t =>
+    <h3>Mood</h3>${PAGE.vocabulary.map(g => `<div class="row" style="margin-bottom:5px">${g.tags.map(t =>
       `<button class="chip g-${esc(g.group)}" data-mood="${esc(t)}">${esc(t)}</button>`).join("")}</div>`).join("")}
     <h3>Pinned</h3><select id="pinf"><option value="">all chants</option><option value="favorite">favorites</option><option value="to try">to try</option><option value="to check">to check</option></select>
     <h3>Mode</h3><select id="mode"><option value="">any</option><option>Major</option><option>Minor</option><option value="other">modal / other</option></select>
@@ -327,32 +327,32 @@ function renderChantsShell() {
     <h3>Rating at least</h3><select id="rating"><option value="0">any</option>${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join("")}</select>
     <h3>Sort</h3><div id="sortbox">${sortControl("chants", false)}</div>
   </aside><div>
-    <div class="seg" style="max-width:440px;margin-bottom:10px"><button class="${CV.tones ? "" : "on"}" onclick="CV.tones=false; renderChantsShell(); renderChants()">Anglican chants</button><button class="${CV.tones ? "on" : ""}" onclick="CV.tones=true; renderChantsShell(); renderChants()">Plainchant psalm tones</button></div>
-    ${SERVER && !CV.tones ? '<p style="margin:0 0 8px"><span class="link" onclick="newChant()">+ New chant</span></p>' : ""}
+    <div class="seg" style="max-width:440px;margin-bottom:10px"><button class="${CHANT_VIEW.tones ? "" : "on"}" onclick="CHANT_VIEW.tones=false; renderChantsShell(); renderChants()">Anglican chants</button><button class="${CHANT_VIEW.tones ? "on" : ""}" onclick="CHANT_VIEW.tones=true; renderChantsShell(); renderChants()">Plainchant psalm tones</button></div>
+    ${SERVER && !CHANT_VIEW.tones ? '<p style="margin:0 0 8px"><span class="link" onclick="newChant()">+ New chant</span></p>' : ""}
     <p class="count" id="ccount"></p><div id="clist"></div></div></div>`;
-  if (CV.tones) { $("#tab-chants aside").style.display = "none"; $("#tab-chants .layout").style.gridTemplateColumns = "1fr"; }
+  if (CHANT_VIEW.tones) { $("#tab-chants aside").style.display = "none"; $("#tab-chants .layout").style.gridTemplateColumns = "1fr"; }
   // the controls show the filters still in force (after the tones and back)
-  $("#q").value = F.q; $("#pinf").value = F.pin || ""; $("#mode").value = F.mode || "";
-  $("#sd").value = F.sd || ""; $("#keyf").value = F.key || ""; $("#srcf").value = F.src || ""; $("#rating").value = String(F.minRating || 0);
-  document.querySelectorAll("[data-mood]").forEach(b => b.classList.toggle("on", F.moods.has(b.dataset.mood)));
-  $("#q").oninput = e => { F.q = e.target.value.toLowerCase(); renderChants(); };
+  $("#q").value = CHANT_FILTER.q; $("#pinf").value = CHANT_FILTER.pin || ""; $("#mode").value = CHANT_FILTER.mode || "";
+  $("#sd").value = CHANT_FILTER.sd || ""; $("#keyf").value = CHANT_FILTER.key || ""; $("#srcf").value = CHANT_FILTER.src || ""; $("#rating").value = String(CHANT_FILTER.minRating || 0);
+  document.querySelectorAll("[data-mood]").forEach(b => b.classList.toggle("on", CHANT_FILTER.moods.has(b.dataset.mood)));
+  $("#q").oninput = e => { CHANT_FILTER.q = e.target.value.toLowerCase(); renderChants(); };
   document.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => {
-    const t = b.dataset.mood; F.moods.has(t) ? F.moods.delete(t) : F.moods.add(t); b.classList.toggle("on"); renderChants(); });
-  $("#pinf").onchange = e => { F.pin = e.target.value; renderChants(); };
-  $("#mode").onchange = e => { F.mode = e.target.value; renderChants(); };
-  $("#sd").onchange = e => { F.sd = e.target.value; renderChants(); };
-  $("#keyf").onchange = e => { F.key = e.target.value; renderChants(); };
-  $("#srcf").onchange = e => { F.src = e.target.value; renderChants(); };
-  $("#rating").onchange = e => { F.minRating = +e.target.value; renderChants(); };
+    const t = b.dataset.mood; CHANT_FILTER.moods.has(t) ? CHANT_FILTER.moods.delete(t) : CHANT_FILTER.moods.add(t); b.classList.toggle("on"); renderChants(); });
+  $("#pinf").onchange = e => { CHANT_FILTER.pin = e.target.value; renderChants(); };
+  $("#mode").onchange = e => { CHANT_FILTER.mode = e.target.value; renderChants(); };
+  $("#sd").onchange = e => { CHANT_FILTER.sd = e.target.value; renderChants(); };
+  $("#keyf").onchange = e => { CHANT_FILTER.key = e.target.value; renderChants(); };
+  $("#srcf").onchange = e => { CHANT_FILTER.src = e.target.value; renderChants(); };
+  $("#rating").onchange = e => { CHANT_FILTER.minRating = +e.target.value; renderChants(); };
 }
-const CV = {tones: false, mode: 0};
+const CHANT_VIEW = {tones: false, mode: 0};
 function renderTones() {
-  const groups = D.toneGroups || [], ends = {}; (D.tones || []).forEach(t => ends[t.name] = t);
-  const shown = groups.filter(g => !CV.mode || (CV.mode === -1 ? g.mode === 0 : g.mode === CV.mode));
+  const groups = PAGE.toneGroups || [], ends = {}; (PAGE.tones || []).forEach(t => ends[t.name] = t);
+  const shown = groups.filter(g => !CHANT_VIEW.mode || (CHANT_VIEW.mode === -1 ? g.mode === 0 : g.mode === CHANT_VIEW.mode));
   const modes = [...new Set(groups.map(g => g.mode))];
-  $("#ccount").innerHTML = `${groups.filter(g => g.mode).length} tones with ${(D.tones || []).length - 1} endings, and the tonus peregrinus, from the Liber usualis · mode: ` +
-    [0].concat(modes.filter(m => m)).map(m => `<span class="link" style="${CV.mode === m ? "font-weight:bold" : ""}" onclick="CV.mode=${m}; renderChants()">${m ? ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"][m] : "all"}</span>`).join(" · ") +
-    (modes.includes(0) ? ` · <span class="link" style="${CV.mode === -1 ? "font-weight:bold" : ""}" onclick="CV.mode=-1; renderChants()">peregrinus</span>` : "");
+  $("#ccount").innerHTML = `${groups.filter(g => g.mode).length} tones with ${(PAGE.tones || []).length - 1} endings, and the tonus peregrinus, from the Liber usualis · mode: ` +
+    [0].concat(modes.filter(m => m)).map(m => `<span class="link" style="${CHANT_VIEW.mode === m ? "font-weight:bold" : ""}" onclick="CHANT_VIEW.mode=${m}; renderChants()">${m ? ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"][m] : "all"}</span>`).join(" · ") +
+    (modes.includes(0) ? ` · <span class="link" style="${CHANT_VIEW.mode === -1 ? "font-weight:bold" : ""}" onclick="CHANT_VIEW.mode=-1; renderChants()">peregrinus</span>` : "");
   $("#clist").innerHTML = `<p class="hint" style="margin:0 0 10px">Each tone is printed as sung: the intonation (first verse only), the reciting note and the mediant cadence; then the reciting note and an ending. A tone's endings all share its first half, so pick whichever ending you like: the Liber chooses one to lead back into an antiphon, and without an antiphon the choice is yours. Notes in brackets are added or left out as the words need; ´ marks the notes that take an accented syllable. In the psalm builder, type <i>tone 1g2</i> in a chant box, or choose a tone and then its ending.</p>` +
     shown.map(g => `<div class="card">
       <h3 style="font-weight:normal;margin:0">${esc(g.label)}</h3>
@@ -368,27 +368,27 @@ function renderTones() {
 function toneUses(t) {
   const want = t.name.toLowerCase().replace(/\W/g, "");
   const roman = t.label.replace(/^Tone /, "").toLowerCase().replace(/\W/g, "");
-  const uses = D.history.filter(h => /^tone/i.test(h.chant || "") && [want, roman].includes(String(h.chant).replace(/^tone[:\s]*/i, "").toLowerCase().replace(/\W/g, "")));
+  const uses = PAGE.history.filter(h => /^tone/i.test(h.chant || "") && [want, roman].includes(String(h.chant).replace(/^tone[:\s]*/i, "").toLowerCase().replace(/\W/g, "")));
   return uses.length ? ` <span class="hint">· used ${uses.length}×, last ${esc(uses.map(h => h.date).sort().pop())}</span>` : "";
 }
 function renderChants() {
-  if (CV.tones) { renderTones(); return; }
-  let list = D.chants.filter(c => {
+  if (CHANT_VIEW.tones) { renderTones(); return; }
+  let list = PAGE.chants.filter(c => {
     const mood = val(c, "mood"), r = val(c, "rating") || 0;
-    if (F.q && !(c.id + " " + c.composer + " " + c.label + " " + (c.source || "")).toLowerCase().includes(F.q)) return false;
-    if (F.moods.size && ![...F.moods].some(t => mood.includes(t))) return false;
-    if (!pinFilter(c, F.pin)) return false;
-    if (F.mode === "other" ? ["Major", "Minor"].includes(c.mode) : F.mode && c.mode !== F.mode) return false;
-    if (F.sd && F.sd !== sdCode(c)) return false;
-    if (F.key && keyName(c) !== F.key) return false;
-    if (F.src && srcGroup(c) !== F.src) return false;
-    if (r < F.minRating) return false;
+    if (CHANT_FILTER.q && !(c.id + " " + c.composer + " " + c.label + " " + (c.source || "")).toLowerCase().includes(CHANT_FILTER.q)) return false;
+    if (CHANT_FILTER.moods.size && ![...F.moods].some(t => mood.includes(t))) return false;
+    if (!pinFilter(c, CHANT_FILTER.pin)) return false;
+    if (CHANT_FILTER.mode === "other" ? ["Major", "Minor"].includes(c.mode) : CHANT_FILTER.mode && c.mode !== CHANT_FILTER.mode) return false;
+    if (CHANT_FILTER.sd && CHANT_FILTER.sd !== sdCode(c)) return false;
+    if (CHANT_FILTER.key && keyName(c) !== CHANT_FILTER.key) return false;
+    if (CHANT_FILTER.src && srcGroup(c) !== CHANT_FILTER.src) return false;
+    if (r < CHANT_FILTER.minRating) return false;
     return true;
   });
   const levels = SORTS.chants.levels;
   list.sort(sortCompare(levels, c => c));
-  const tagged = D.chants.filter(c => val(c, "mood").length).length;
-  $("#ccount").textContent = `${list.length} of ${D.chants.length} chants · ${tagged} have mood tags`;
+  const tagged = PAGE.chants.filter(c => val(c, "mood").length).length;
+  $("#ccount").textContent = `${list.length} of ${PAGE.chants.length} chants · ${tagged} have mood tags`;
   let prevKey = null;
   const heading = SORT_FIELDS[levels[0].f].head;
   const first = SORTS.chants.levels[0];
@@ -420,7 +420,7 @@ function score(textTags, chantTags) {
   return {s: s / textTags.length, hits};
 }
 function suggestions(sec) {
-  return D.chants.map(c => ({c, ...score(sec.mood, val(c, "mood"))}))
+  return PAGE.chants.map(c => ({c, ...score(sec.mood, val(c, "mood"))}))
     .filter(x => x.s > 0)
     .sort((a, b) => b.s - a.s || (val(b.c, "rating") || 0) - (val(a.c, "rating") || 0) || lastUsed(a.c.id).localeCompare(lastUsed(b.c.id)))
     .slice(0, 10);

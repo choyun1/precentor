@@ -10,10 +10,10 @@ const BREATH = {rest: 0.055, lift: 0.04};         // between a double (or quadru
 const CATCH = {rest: 0.0128, lift: 0.0255};         // at a mediant (each quarter of a double, the middle of a single): a lift of the hands
 function stopPlay() { playId++; if (playing) { playing.forEach(o => { try { o.stop(); } catch (e) {} }); playing = null; } document.querySelectorAll(".play").forEach(b => b.textContent = "▶ Play"); }
 function play(id, btn, shift = 0) {
-  const v = shift ? Object.fromEntries(Object.entries(C[id].voices).map(([k, evs]) => [k, evs.map(([m, a, b]) => [m + shift, a, b])])) : C[id].voices;
-  playVoices(v, btn, C[id].phrases);
+  const v = shift ? Object.fromEntries(Object.entries(CHANTS[id].voices).map(([k, evs]) => [k, evs.map(([m, a, b]) => [m + shift, a, b])])) : CHANTS[id].voices;
+  playVoices(v, btn, CHANTS[id].phrases);
 }
-function playTone(name, btn) { playVoices((D.tones || []).find(t => t.name === name).voices, btn); }
+function playTone(name, btn) { playVoices((PAGE.tones || []).find(t => t.name === name).voices, btn); }
 // the times of a voice's notes with a breath before each phrase (phrases: when each after the first starts, in whole notes)
 function withBreath(evs, phrases) {
   if (!phrases || !phrases.length) return evs;

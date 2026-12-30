@@ -1,9 +1,9 @@
 // ---------- the rest of the service ----------
-const SV = D.service || {orders: {}, hymnals: {}, repertoire: {}, hymnHistory: {}, anthems: [], byDate: {}, plugins: {}, pluginKeys: []};
+const SV = PAGE.service || {orders: {}, hymnals: {}, repertoire: {}, hymnHistory: {}, anthems: [], byDate: {}, plugins: {}, pluginKeys: []};
 // what a parish's plugins (parish/plugins/, see tools/plugins.py) add to the Service planner
 const PLUGINS = {cards: [], rows: [], changed: [], reset: []};
 const PLUGIN_KEYS = new Set(SV.pluginKeys || []);
-const REP = SV.repertoire || {};
+const REPERTOIRE = SV.repertoire || {};
 const ORDER_NAMES = Object.keys(SV.orders);
 const SVC_KEYS = new Set(["organist"].concat(...Object.values(SV.orders).map(o => o.map(s => s.key))));
 const SVC_ALIAS = {"gloria-in-excelsis": "gloria in excelsis", "lamb of god": "agnus dei", "agnus": "agnus dei", "sanctus & benedictus": "sanctus",
@@ -108,7 +108,7 @@ function slotHint(s, value, where) {
     const pv = prev.svc[s.key];
     return `<span class="hint">${hs.length === 1 && hs[0].title ? esc(hs[0].title) + " · " : ""}${pv && pv !== v ? "a change from " + esc(pv) + " (" + esc(prev.date) + ")" : pv ? "same as last time" : "carries on to the next " + esc(curOrder())}</span>`;
   }
-  const r = (REP[family(s)] || []).find(x => x[0] === v);
+  const r = (REPERTOIRE[family(s)] || []).find(x => x[0] === v);
   const before = r ? r[1].filter(d => d < B.date) : [];
   return `<span class="hint">${before.length ? `done ${before.length}× before · last ${esc(before[before.length - 1])}` : "not done here before"}</span>${s.kind === "anthem" || family(s) === "organ" ? libHint(v) + libChoices(v, where || "svc:" + s.key) : ""}`;
 }
@@ -183,13 +183,13 @@ function copySeq(d) {
   if (B.seq.length && !confirm("Replace this list with " + d + "'s?")) return;
   B.seq = SV.byDate[d].items.filter(([k]) => !["organist", "note"].includes(k) && !PLUGIN_KEYS.has(k)).map(([k, v]) => [k, v]); renderBuilder();
 }
-const ORD = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth"];
+const ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth"];
 function lessonKey(ref) { const m = String(ref).replace(/–/g, "-").match(/^\s*((?:\d\s*)?[A-Za-z]+)\s*(\d+)\s*:\s*(\d+)/); return m ? `${m[1].toLowerCase().replace(/ /g, "")} ${m[2]}:${m[3]}` : String(ref).trim().toLowerCase(); }
 function lessonHint(v, n) {
   if (!(v || "").trim()) return "";
   let [ref, summary] = v.split("|").map(x => x.trim());
   if (!summary) { const hit = (SV.lessons || []).find(l => lessonKey(l.reading) === lessonKey(ref)); summary = hit ? hit.summary : ""; }
-  return `<span class="hint">The ${ORD[n - 1] || n + "th"} Lesson: ${esc(ref)}${summary ? " (" + esc(summary) + ")" : ' · <span class="warn">no summary yet: add one after a |</span>'}</span>`;
+  return `<span class="hint">The ${ORDINALS[n - 1] || n + "th"} Lesson: ${esc(ref)}${summary ? " (" + esc(summary) + ")" : ' · <span class="warn">no summary yet: add one after a |</span>'}</span>`;
 }
 function seqAnthemBox(i) {
   const v = (B.seq[i][1] || "").trim(); if (!v || hymnsOf(v).length) return "";
@@ -234,8 +234,8 @@ function serviceCard() {
   </div>`;
 }
 function repLists() {
-  const fams = [...new Set(Object.keys(REP).concat("anthem", "organ"))];   // anthems and organ: the library first (10a-library.js)
-  return fams.map(f => `<datalist id="rep-${sid(f)}">${f === "anthem" || f === "organ" ? libOptions(f) : REP[f].map(r => `<option value="${esc(r[0])}">${r[1].length}× · last ${esc(r[1][r[1].length - 1])}</option>`).join("")}</datalist>`).join("");
+  const fams = [...new Set(Object.keys(REPERTOIRE).concat("anthem", "organ"))];   // anthems and organ: the library first (10a-library.js)
+  return fams.map(f => `<datalist id="rep-${sid(f)}">${f === "anthem" || f === "organ" ? libOptions(f) : REPERTOIRE[f].map(r => `<option value="${esc(r[0])}">${r[1].length}× · last ${esc(r[1][r[1].length - 1])}</option>`).join("")}</datalist>`).join("");
 }
 function setSvc(k, v) {
   B.svc[k] = libComplete(v);

@@ -5,7 +5,7 @@ async function markSung(name, btn) {
   if (j.ok) location.reload();
   else { window.alert("Could not mark it: " + (j.error || "")); if (btn) { btn.disabled = false; btn.textContent = "Mark as sung"; } }
 }
-const HV = {mode: "psalms"};
+const HISTORY_VIEW = {mode: "psalms"};
 // every service on record (an imported record, then the Sunday files): what was sung, by date
 function servicesRecord() {
   const orders = [...new Set(Object.values(SV.byDate).map(e => e.order))];
@@ -65,23 +65,23 @@ function drawServices() {
   }).join("") + (dates.length > 200 ? '<p class="hint">Showing the 200 most recent: filter to find older ones.</p>' : "");
 }
 function renderHistory() {
-  const unc = D.unconfirmed || [];
+  const unc = PAGE.unconfirmed || [];
   $("#tab-history").innerHTML = (unc.length ? `<div class="card"><h3 style="font-weight:normal;margin:0 0 6px">Past Sundays not yet confirmed</h3>
     <p class="hint" style="margin:0 0 6px">A Sunday counts in the history once it's marked as sung${SERVER ? "" : " (add the line <code>sung: yes</code> to its file, or open the browser with the launcher for a button)"}.</p>
     <table class="hist">${unc.map(u => `<tr><td>${esc(u.date)}</td><td>${esc(u.psalms.join(", "))}</td><td>${esc(u.chants.map(chantText).join(", "))}</td>
       <td>${SERVER ? `<button class="small primary" onclick="markSung('${esc(u.name)}', this)">Mark as sung</button>` : `<span class="hint">${esc(u.name)}.txt</span>`}</td></tr>`).join("")}</table></div>` : "") +
-    `<div class="seg" style="max-width:420px;margin-bottom:10px"><button class="${HV.mode !== "services" ? "on" : ""}" onclick="HV.mode='psalms'; renderHistory()">Psalms and chants</button><button class="${HV.mode === "services" ? "on" : ""}" onclick="HV.mode='services'; renderHistory()">Whole services</button></div>` +
-    (HV.mode === "services" ? servicesRecord() :
+    `<div class="seg" style="max-width:420px;margin-bottom:10px"><button class="${HISTORY_VIEW.mode !== "services" ? "on" : ""}" onclick="HISTORY_VIEW.mode='psalms'; renderHistory()">Psalms and chants</button><button class="${HISTORY_VIEW.mode === "services" ? "on" : ""}" onclick="HISTORY_VIEW.mode='services'; renderHistory()">Whole services</button></div>` +
+    (HISTORY_VIEW.mode === "services" ? servicesRecord() :
     `<input type="search" id="hq" placeholder="Filter by date, psalm or chant" style="width:min(420px,100%)">
     <p class="count" id="hcount"></p><table class="hist" id="htab"></table>`);
-  if (HV.mode === "services") { $("#sq").oninput = drawServices; $("#so").onchange = drawServices; drawServices(); return; }
+  if (HISTORY_VIEW.mode === "services") { $("#sq").oninput = drawServices; $("#so").onchange = drawServices; drawServices(); return; }
   const draw = () => {
     const q = $("#hq").value.toLowerCase();
-    const rows = D.history.slice().reverse().filter(h => !q || [h.date, h.text, textTitle[h.text], h.chant, h.note].join(" ").toLowerCase().includes(q));
+    const rows = PAGE.history.slice().reverse().filter(h => !q || [h.date, h.text, textTitle[h.text], h.chant, h.note].join(" ").toLowerCase().includes(q));
     $("#hcount").textContent = rows.length + " entries";
     $("#htab").innerHTML = `<tr><th>Date</th><th>Text</th><th>Verses</th><th>Chant</th><th></th></tr>` + rows.map(h =>
       `<tr><td>${swatch(h.date)}${lectLink(h.date, ((SV.lect || {})[h.date] || [])[3])}</td><td>${esc(textTitle[h.text] || h.text)}</td><td>${esc(h.verses)}</td>
-       <td>${C[h.chant] ? `<span class="link" onclick="showChant('${esc(h.chant)}')">${esc(CN(h.chant))}</span>${h.shift ? ` <span class="hint">${shiftWords(h.shift)}</span>` : ""}` : h.chant && h.chant !== "?" ? esc(h.chant) : '<span class="hint">no chant</span>'}</td><td class="hint">${esc(h.note)}</td></tr>`).join("");
+       <td>${CHANTS[h.chant] ? `<span class="link" onclick="showChant('${esc(h.chant)}')">${esc(CN(h.chant))}</span>${h.shift ? ` <span class="hint">${shiftWords(h.shift)}</span>` : ""}` : h.chant && h.chant !== "?" ? esc(h.chant) : '<span class="hint">no chant</span>'}</td><td class="hint">${esc(h.note)}</td></tr>`).join("");
   };
   $("#hq").oninput = draw; draw();
 }

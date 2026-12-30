@@ -1,7 +1,7 @@
 // ---------- pointing editor ----------
-// one verse at a time, in the Psalms tab or in the Service planner's text; E.redraw draws whichever it is
-// E.service: editing for one service (the planner), {pi}: kept in that psalm's B.psalms[pi].pointing, not the text
-const E = {text: null, n: null, lines: [], msg: "", busy: false, redraw: () => renderText(), service: null};
+// one verse at a time, in the Psalms tab or in the Service planner's text; TEXT_EDITOR.redraw draws whichever it is
+// TEXT_EDITOR.service: editing for one service (the planner), {pi}: kept in that psalm's B.psalms[pi].pointing, not the text
+const TEXT_EDITOR = {text: null, n: null, lines: [], msg: "", busy: false, redraw: () => renderText(), service: null};
 function verseBlock(v) {
   const [n, dag, lines] = v;
   const num = (dag ? "†" : "") + n;
@@ -35,14 +35,14 @@ function editableText(t) {
     '</div><p class="hint">Click a verse to edit it. In the editor, click a word to put a bar before it (or take it away); Shift+click to mark it held; or type in the box. Saving checks that the words still match the 1979 BCP.</p>';
 }
 function startEdit(n, textId = curText, redraw = () => renderText(), service = null) {
-  const t = D.texts.find(x => x.id === textId);
+  const t = PAGE.texts.find(x => x.id === textId);
   const own = service && (B.psalms[service.pi].pointing || {})[n];       // this service's pointing, if it has one
   const v = t.body.find(x => x[0] === n);
-  Object.assign(E, {text: textId, n, lines: (own || verseBlock(v)).split("\n"), msg: "", redraw, service}); E.redraw();
+  Object.assign(TEXT_EDITOR, {text: textId, n, lines: (own || verseBlock(v)).split("\n"), msg: "", redraw, service}); TEXT_EDITOR.redraw();
 }
-const editing = (textId, n) => E.text === textId && E.n === n;
+const editing = (textId, n) => TEXT_EDITOR.text === textId && TEXT_EDITOR.n === n;
 function editorPreview() {
-  return E.lines.map((line, li) => {
+  return TEXT_EDITOR.lines.map((line, li) => {
     const m = line.match(/^(\s*(?:†?\d+\s+)?(?:\+ )?)(.*)$/);
     const toks = m[2].split(" ").filter(x => x !== "");
     return `<div>${esc(m[1].replace(/ /g, "\u00a0"))}${toks.map((tk, ti) =>
@@ -53,19 +53,19 @@ function editorPreview() {
   }).join("");
 }
 function verseEditor(t, v) {
-  const preview = editorPreview(), orig = !E.service && t.orig && t.orig[v[0]];
-  const own = E.service && (B.psalms[E.service.pi].pointing || {})[v[0]];
+  const preview = editorPreview(), orig = !TEXT_EDITOR.service && t.orig && t.orig[v[0]];
+  const own = TEXT_EDITOR.service && (B.psalms[TEXT_EDITOR.service.pi].pointing || {})[v[0]];
   return `<div class="v" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0">
     <div id="eprev" style="font: 16px/1.7 EBG, Georgia, serif">${preview}</div>
-    <textarea id="eta" spellcheck="false" oninput="E.lines=this.value.split('\\n'); $('#eprev').innerHTML=editorPreview()" style="width:100%;height:${E.lines.length * 1.6 + 1.2}em;font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace;margin-top:6px">${esc(E.lines.join("\n"))}</textarea>
-    <p style="margin:6px 0 0"><button class="small primary" ${E.busy ? "disabled" : ""} onclick="saveVerse()">${E.service ? "Use for this service" : "Save verse"}</button>
-      <button class="small" onclick="E.n=null; E.msg=''; E.redraw()">Cancel</button>
+    <textarea id="eta" spellcheck="false" oninput="TEXT_EDITOR.lines=this.value.split('\\n'); $('#eprev').innerHTML=editorPreview()" style="width:100%;height:${TEXT_EDITOR.lines.length * 1.6 + 1.2}em;font: 14px/1.6 ui-monospace, Menlo, Consolas, monospace;margin-top:6px">${esc(TEXT_EDITOR.lines.join("\n"))}</textarea>
+    <p style="margin:6px 0 0"><button class="small primary" ${TEXT_EDITOR.busy ? "disabled" : ""} onclick="saveVerse()">${TEXT_EDITOR.service ? "Use for this service" : "Save verse"}</button>
+      <button class="small" onclick="TEXT_EDITOR.n=null; TEXT_EDITOR.msg=''; TEXT_EDITOR.redraw()">Cancel</button>
       ${own ? `<button class="small" onclick="dropServicePointing()">Back to the text's pointing</button>` : ""}
-      ${E.msg ? `<span class="hint" style="margin-left:8px">${esc(E.msg)}</span>` : ""}</p>
+      ${TEXT_EDITOR.msg ? `<span class="hint" style="margin-left:8px">${esc(TEXT_EDITOR.msg)}</span>` : ""}</p>
     ${pointingHelp()}
-    ${E.service ? `<p class="hint" style="margin:4px 0 0">For this service only: the text keeps its pointing (change that on the Psalms tab).</p>` : ""}
+    ${TEXT_EDITOR.service ? `<p class="hint" style="margin:4px 0 0">For this service only: the text keeps its pointing (change that on the Psalms tab).</p>` : ""}
     ${orig ? `<div class="notes" style="margin-top:8px"><span class="nlabel">Original</span>${pointedHTML([orig]).replace(/^<div class="ptext">|<\/div>$/g, "")}
-      <span class="link" onclick="E.lines = verseBlock(D.texts.find(x => x.id === E.text).orig[E.n]).split('\\n'); E.redraw()">put the original back</span> <span class="hint">(then Save verse)</span></div>` : ""}
+      <span class="link" onclick="TEXT_EDITOR.lines = verseBlock(PAGE.texts.find(x => x.id === TEXT_EDITOR.text).orig[TEXT_EDITOR.n]).split('\\n'); TEXT_EDITOR.redraw()">put the original back</span> <span class="hint">(then Save verse)</span></div>` : ""}
   </div>`;
 }
 // what the marks mean, with examples, under the verse editor; open until closed once (kept in localStorage)
@@ -89,8 +89,8 @@ function pointingHelp() {
   </details>`;
 }
 function clickTok(ev, li, ti) {
-  const ta = $("#eta"); if (ta) E.lines = ta.value.split("\n");
-  const line = E.lines[li];
+  const ta = $("#eta"); if (ta) TEXT_EDITOR.lines = ta.value.split("\n");
+  const line = TEXT_EDITOR.lines[li];
   const m = line.match(/^(\s*(?:†?\d+\s+)?(?:\+ )?)(.*)$/);
   const toks = m[2].split(" ").filter(x => x !== "");
   if (ev.shiftKey) {
@@ -100,29 +100,29 @@ function clickTok(ev, li, ti) {
   } else {
     toks.splice(ti, 0, "|");
   }
-  E.lines[li] = m[1] + toks.join(" ");
-  E.redraw();
+  TEXT_EDITOR.lines[li] = m[1] + toks.join(" ");
+  TEXT_EDITOR.redraw();
 }
 async function saveVerse() {
-  const ta = $("#eta"); if (ta) E.lines = ta.value.split("\n");
-  E.busy = true; E.msg = E.service ? "Checking…" : "Saving…"; E.redraw();
-  const block = E.lines.join("\n");
-  const j = await post("/api/text", {id: E.text, n: E.n, block, check: !!E.service});
-  E.busy = false;
-  if (!j.ok) { E.msg = j.error || "Could not save"; E.redraw(); return; }
-  const t = D.texts.find(x => x.id === E.text);
-  const i = t.body.findIndex(x => x[0] === E.n);
-  if (E.service) {                                  // this service only: into the Sunday file, the text untouched
-    const p = B.psalms[E.service.pi];
+  const ta = $("#eta"); if (ta) TEXT_EDITOR.lines = ta.value.split("\n");
+  TEXT_EDITOR.busy = true; TEXT_EDITOR.msg = TEXT_EDITOR.service ? "Checking…" : "Saving…"; TEXT_EDITOR.redraw();
+  const block = TEXT_EDITOR.lines.join("\n");
+  const j = await post("/api/text", {id: TEXT_EDITOR.text, n: TEXT_EDITOR.n, block, check: !!TEXT_EDITOR.service});
+  TEXT_EDITOR.busy = false;
+  if (!j.ok) { TEXT_EDITOR.msg = j.error || "Could not save"; TEXT_EDITOR.redraw(); return; }
+  const t = PAGE.texts.find(x => x.id === TEXT_EDITOR.text);
+  const i = t.body.findIndex(x => x[0] === TEXT_EDITOR.n);
+  if (TEXT_EDITOR.service) {                                  // this service only: into the Sunday file, the text untouched
+    const p = B.psalms[TEXT_EDITOR.service.pi];
     p.pointing = Object.assign({}, p.pointing);
-    if (verseBlock(j.verse) === verseBlock(t.body[i])) delete p.pointing[E.n]; else p.pointing[E.n] = verseBlock(j.verse);
+    if (verseBlock(j.verse) === verseBlock(t.body[i])) delete p.pointing[TEXT_EDITOR.n]; else p.pointing[TEXT_EDITOR.n] = verseBlock(j.verse);
   } else {                                          // the text itself; the original stays known
     t.orig = t.orig || {};
-    const was = t.orig[E.n] || t.body[i];
-    if (JSON.stringify(was) === JSON.stringify(j.verse)) delete t.orig[E.n]; else t.orig[E.n] = was;
+    const was = t.orig[TEXT_EDITOR.n] || t.body[i];
+    if (JSON.stringify(was) === JSON.stringify(j.verse)) delete t.orig[TEXT_EDITOR.n]; else t.orig[TEXT_EDITOR.n] = was;
     t.body[i] = j.verse;
   }
-  E.n = null; E.msg = ""; E.redraw();
+  TEXT_EDITOR.n = null; TEXT_EDITOR.msg = ""; TEXT_EDITOR.redraw();
 }
 
 // ---------- psalms tab ----------
@@ -130,13 +130,13 @@ let curText = null, textOpen = true;
 function renderTextsShell() {
   $("#tab-texts").innerHTML = `${layoutOpen("texts")}
     <input type="search" id="tq" placeholder="Number, title or words" class="paneq">
-    <h3>Mood</h3>${D.vocabulary.map(g => `<div class="row" style="margin-bottom:5px">${g.tags.map(t =>
+    <h3>Mood</h3>${PAGE.vocabulary.map(g => `<div class="row" style="margin-bottom:5px">${g.tags.map(t =>
       `<button class="chip g-${esc(g.group)}" data-tmood="${esc(t)}">${esc(t)}</button>`).join("")}</div>`).join("")}
     <h3>Psalms</h3><ul class="list" id="tlist"></ul></aside><div id="tdetail"></div></div>`;
   const tm = new Set();
   const draw = () => {
     const q = $("#tq").value.toLowerCase().trim();
-    const items = D.texts.filter(t => {
+    const items = PAGE.texts.filter(t => {
       if (q && !(t.title.toLowerCase().includes(q) || t.latin.toLowerCase().includes(q) || t.first.toLowerCase().includes(q) || t.id.replace(/_0*/g, " ").toLowerCase().includes(q))) return false;
       if (tm.size && !t.sections.some(s => s.mood.some(m => tm.has(m)))) return false;
       return true;
@@ -148,20 +148,20 @@ function renderTextsShell() {
   $("#tq").oninput = draw;
   document.querySelectorAll("[data-tmood]").forEach(b => b.onclick = () => {
     const t = b.dataset.tmood; tm.has(t) ? tm.delete(t) : tm.add(t); b.classList.toggle("on"); draw(); });
-  curText = curText || D.texts[0].id;
+  curText = curText || PAGE.texts[0].id;
   draw(); renderText();
 }
 function renderText() {
-  const t = D.texts.find(x => x.id === curText); if (!t) return;
+  const t = PAGE.texts.find(x => x.id === curText); if (!t) return;
   const hist = (textHist[t.id] || []).slice().sort((a, b) => a.date < b.date ? 1 : -1);
-  const tagged = D.chants.filter(c => val(c, "mood").length).length;
+  const tagged = PAGE.chants.filter(c => val(c, "mood").length).length;
   $("#tdetail").innerHTML = `<div class="card">
     <h2>${esc(t.title)}</h2><span class="latin">${esc(t.latin)}</span>
     <div class="facts">verses ${t.verses ? t.verses.join("–") : ""}${t.draft ? " · <b>not yet pointed</b>" : ""} · <span class="link" onclick="buildThisPsalm('${esc(t.id)}')">set this psalm to a chant</span></div>
     <details ${textOpen ? "open" : ""} ontoggle="textOpen=this.open"><summary>The text</summary>
-      ${SERVER ? `<p style="margin:6px 0"><label class="hint"><input type="checkbox" ${E.on ? "checked" : ""} onchange="E.on=this.checked; E.n=null; renderText()"> edit the pointing</label></p>`
+      ${SERVER ? `<p style="margin:6px 0"><label class="hint"><input type="checkbox" ${TEXT_EDITOR.on ? "checked" : ""} onchange="TEXT_EDITOR.on=this.checked; TEXT_EDITOR.n=null; renderText()"> edit the pointing</label></p>`
                : `<p class="hint" style="margin:6px 0">To edit the pointing, open the browser with the launcher.</p>`}
-      ${E.on ? editableText(t) : pointedHTML(t.body)}</details>
+      ${TEXT_EDITOR.on ? editableText(t) : pointedHTML(t.body)}</details>
     ${t.sections.map(s => {
       const sg = suggestions(s);
       return `<div class="section"><div class="moodrow"><b style="font-weight:normal">${s.verses === "all" ? "Whole text" : "Verses " + esc(s.verses)}</b>
@@ -172,12 +172,12 @@ function renderText() {
           : `<p class="hint">No matching chants yet${tagged ? "" : ": none of the chants has mood tags so far. Tag them on the Chants tab"}.</p>`}
       </div>`;
     }).join("") || '<p class="hint">No mood tags for this text (texts/moods.csv).</p>'}
-    <h3 style="font-weight:normal;margin-bottom:4px">${D.parish.name ? "Sung at " + esc(D.parish.name) : "Past use"}</h3>
-    ${hist.length ? `<table class="hist">${hist.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.verses)}</td><td>${C[h.chant] ? `<span class="link" onclick="showChant('${esc(h.chant)}')">${esc(CN(h.chant))}</span>${h.shift ? ` <span class="hint">${shiftWords(h.shift)}</span>` : ""}` : h.chant && h.chant !== "?" ? esc(h.chant.replace(/^tone:/, "Tone ")) : '<span class="hint">no chant</span>'}</td><td class="hint">${esc(h.note)}</td></tr>`).join("")}</table>` : '<p class="hint">Not yet.</p>'}
+    <h3 style="font-weight:normal;margin-bottom:4px">${PAGE.parish.name ? "Sung at " + esc(PAGE.parish.name) : "Past use"}</h3>
+    ${hist.length ? `<table class="hist">${hist.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.verses)}</td><td>${CHANTS[h.chant] ? `<span class="link" onclick="showChant('${esc(h.chant)}')">${esc(CN(h.chant))}</span>${h.shift ? ` <span class="hint">${shiftWords(h.shift)}</span>` : ""}` : h.chant && h.chant !== "?" ? esc(h.chant.replace(/^tone:/, "Tone ")) : '<span class="hint">no chant</span>'}</td><td class="hint">${esc(h.note)}</td></tr>`).join("")}</table>` : '<p class="hint">Not yet.</p>'}
   </div>`;
 }
 function dropServicePointing() {
-  const p = B.psalms[E.service.pi];
-  if (p.pointing) { p.pointing = Object.assign({}, p.pointing); delete p.pointing[E.n]; }
-  E.n = null; E.msg = ""; E.redraw();
+  const p = B.psalms[TEXT_EDITOR.service.pi];
+  if (p.pointing) { p.pointing = Object.assign({}, p.pointing); delete p.pointing[TEXT_EDITOR.n]; }
+  TEXT_EDITOR.n = null; TEXT_EDITOR.msg = ""; TEXT_EDITOR.redraw();
 }
