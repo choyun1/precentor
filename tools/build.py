@@ -33,7 +33,7 @@ import argparse, os, re, shutil, subprocess, sys, tempfile
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
-import pointed, emit, tones, paths                    # noqa: E402
+import pointed, emit, tones, paths, pitch                   # noqa: E402
 
 PINNED_LILYPOND = '2.26.0'
 LY_VERSION = '2.24.0'          # syntax level of the generated files; compiles on 2.24 and later
@@ -253,9 +253,6 @@ def text_file(spec):
 
 
 # ================================================================== chants
-NOTE = {'c': 0, 'd': 2, 'e': 4, 'f': 5, 'g': 7, 'a': 9, 'b': 11}
-
-
 def chant_path(name):
     p = paths.chant_file(name)
     if not p:
@@ -307,7 +304,7 @@ def read_chant(name, src=None):
     km = re.search(r'\\key\s+([a-g])((?:is|es|s)*)\s*\\(major|minor)', src)
     if km:
         info['tonic'] = km.group(1) + km.group(2)
-        pc = NOTE[km.group(1)] + km.group(2).count('is') - km.group(2).count('es') - (1 if km.group(2) in ('s',) else 0)
+        pc = pitch.semitones(km.group(1) + km.group(2))
         info['key'] = (pc % 12, km.group(3), km.group(1).upper() + km.group(2).replace('is', '♯').replace('es', '♭').replace('s', '♭'))
     sm = re.search(r'S_notes\s*=.*?\{(.*?)\n\}', src, re.S) or re.search(r'Unison_notes\s*=.*?\{(.*?)\n\}', src, re.S)
     phrases = sm.group(1).count('\\bar "||"') if sm else 0
@@ -351,7 +348,7 @@ def catalog_key(info, base, shift):
         return
     mode = row['Mode'].strip().lower()
     mode = {'mix': 'mixolydian', 'dor': 'dorian', 'phr': 'phrygian', 'lyd': 'lydian', 'aeo': 'aeolian'}.get(mode[:3], mode)
-    pc = (NOTE[m.group(1).lower()] + (1 if m.group(2) in '#♯' and m.group(2) else -1 if m.group(2) else 0) + shift) % 12
+    pc = (pitch.catalog_semitones(m.group(1), m.group(2)) + shift) % 12
     spelled = SPELL['minor' if mode in ('minor', 'aeolian', 'dorian', 'phrygian') else 'major'][pc]
     info['key'] = (pc, mode, spelled[0].upper() + spelled[1:].replace('is', '♯').replace('es', '♭'))
 
@@ -361,13 +358,6 @@ SPELL = {'major': ['c', 'des', 'd', 'ees', 'e', 'f', 'fis', 'g', 'aes', 'a', 'be
          'minor': ['c', 'cis', 'd', 'ees', 'e', 'f', 'fis', 'g', 'gis', 'a', 'bes', 'b']}
 
 
-def lily_midi(p):
-    """'aes' -> 56, 'c\'' -> 60 (LilyPond's absolute pitch)."""
-    m = re.match(r"([a-g])((?:is|es|s)*)([',]*)$", p)
-    acc = m.group(2).count('is') - m.group(2).count('es') - (1 if m.group(2) == 's' else 0)
-    return 48 + NOTE[m.group(1)] + acc + 12 * (m.group(3).count("'") - m.group(3).count(','))
-
-
 def transpose(info, shift):
     """Move a chant up (+) or down (-) so many semitones: the score is wrapped in \\transpose, from its tonic
     to the new key's tonic spelled the usual way (D minor down 2 is C minor, not B♯ minor)."""
@@ -375,9 +365,9 @@ def transpose(info, shift):
         raise SystemExit(f"chant {info['name']}: no \\key in its file, so it can't be transposed")
     src = info['tonic']
     mode = info['key'][1]
-    want = lily_midi(src) + shift
+    want = pitch.midi(src) + shift
     t = SPELL[mode][want % 12]
-    octave = (want - lily_midi(t)) // 12
+    octave = (want - pitch.midi(t)) // 12
     t += ("'" * octave) if octave > 0 else ("," * -octave)
     info['score'] = re.sub(r'\\score\s*\{', lambda m: m.group(0) + f' \\transpose {src} {t}', info['score'], count=1)
     letter = t.rstrip("',")

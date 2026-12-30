@@ -115,7 +115,7 @@ try {
     await page.setInputFiles("#nc-file", {name: "notes.musicxml", mimeType: "application/xml", buffer: Buffer.from("<html>not a score</html>")});
     await wait(1200);
     if (!/notes\.musicxml: not a MusicXML score/.test(await page.textContent("#nc-imp"))) throw new Error("no message: " + await page.textContent("#nc-imp"));
-    if (await page.evaluate(() => ME.imported)) throw new Error("a bad file was kept");
+    if (await page.evaluate(() => MUSIC_EDITOR.imported)) throw new Error("a bad file was kept");
     const organ = readFileSync(join(ROOT, "tests", "sample_chant.musicxml"), "utf8").replace("</part-list>",
       '<score-part id="P9"><part-name>Organ</part-name></score-part></part-list>').replace("</score-partwise>",
       '<part id="P9"><measure number="1"><note><pitch><step>G</step><octave>3</octave></pitch><duration>4</duration><voice>1</voice></note></measure></part></score-partwise>');
@@ -123,7 +123,7 @@ try {
     await wait(1200);
     if (!/leaving out Organ/.test(await page.textContent("#nc-imp"))) throw new Error("no warning: " + await page.textContent("#nc-imp"));
     await page.setInputFiles("#nc-file", []); await wait(300);
-    if (await page.evaluate(() => ME.imported) || (await page.textContent("#nc-imp")).trim()) throw new Error("a canceled choice wasn't cleared");
+    if (await page.evaluate(() => MUSIC_EDITOR.imported) || (await page.textContent("#nc-imp")).trim()) throw new Error("a canceled choice wasn't cleared");
     await page.evaluate(() => dlg.close());
   });
   await step("Psalms: a psalm and its text", async () => {
@@ -147,7 +147,7 @@ try {
   await step("Planner: a Sunday, a chant, transposed, the text, the preview", async () => {
     await page.click("nav button[data-tab=builder]"); await wait(500);
     // the calendar runs from two weeks ago, so take a day in it rather than a fixed date
-    await page.evaluate(() => setDate(D.calendar.find(c => c.options.some(o => o.texts.length)).date)); await wait(800);
+    await page.evaluate(() => setDate(PAGE.calendar.find(c => c.options.some(o => o.texts.length)).date)); await wait(800);
     await page.evaluate(() => { B.psalms[0].chants[0] = {name: "Turle-2", from: "", shift: -2}; B.psalms[0].open = true; B.previewOpen = true; renderBuilder(); });
     await wait(5000);
     const text = await page.evaluate(() => sundayText());
@@ -181,17 +181,18 @@ try {
   await step("Planner: organ music in the prelude and postlude, from the library", async () => {
     await page.click("nav button[data-tab=builder]"); await wait(300);
     const got = await page.evaluate(() => {
-      setDate(D.calendar.filter(c => c.options.some(o => o.texts.length))[1].date);
-      LIB.rows.push({Title: "Toccata for the test", Composer: "Nobody", Voicing: "organ", Season: ""},
-                    {Title: "Anthem for the test", Composer: "Nobody", Voicing: "SATB", Season: ""});
+      setDate(PAGE.calendar.filter(c => c.options.some(o => o.texts.length))[1].date);
+      // _for as tools/library.py's rows_for_page sends it with each row
+      LIBRARY.rows.push({Title: "Toccata for the test", Composer: "Nobody", Voicing: "organ", Season: "", _for: "organ"},
+                    {Title: "Anthem for the test", Composer: "Nobody", Voicing: "SATB", Season: "", _for: "choir"});
       libChanged(); B.svc.prelude = ""; B.svc.postlude = ""; renderBuilder();
       const organ = [...document.querySelectorAll("#rep-organ option")].map(o => o.value);
       const anthem = [...document.querySelectorAll("#rep-anthem option")].map(o => o.value);
-      libUse(LIB.rows.length - 2);                         // + service: the organ piece goes to the prelude
+      libUse(LIBRARY.rows.length - 2);                         // + service: the organ piece goes to the prelude
       const prelude = B.svc.prelude;
       B.svc.postlude = "Sortie for the test - Nobody"; renderBuilder();
       const add = (document.querySelector("#ab-postlude") || {}).textContent || "", voicing = (document.querySelector("#lv-postlude") || {}).value;
-      LIB.rows.splice(-2); libChanged(); B.svc.prelude = ""; B.svc.postlude = ""; renderBuilder();
+      LIBRARY.rows.splice(-2); libChanged(); B.svc.prelude = ""; B.svc.postlude = ""; renderBuilder();
       return {organ: organ.includes("Toccata for the test - Nobody"), notAnthem: !anthem.includes("Toccata for the test - Nobody"),
               anthem: anthem.includes("Anthem for the test - Nobody"), prelude, add: /Not in the library/.test(add) || !SERVER, voicing: SERVER ? voicing : "organ"};
     });

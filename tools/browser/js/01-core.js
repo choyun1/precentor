@@ -1,5 +1,5 @@
 "use strict";
-const D = window.PRECENTOR || window.PSALTER;     // (a page built before the rename)
+const PAGE = window.PRECENTOR || window.PSALTER;     // (a page built before the rename)
 // what this browser remembers (sort order, folded panes…) was kept as psalter-… before the rename: carry it over
 try { Object.keys(localStorage).filter(k => k.startsWith("psalter-")).forEach(k => {
   const n = "precentor-" + k.slice(8); if (localStorage.getItem(n) === null) localStorage.setItem(n, localStorage.getItem(k)); localStorage.removeItem(k);
@@ -19,7 +19,7 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&
 
 // ---------- vocabulary ----------
 const GROUP = {}; const ORDER = [];
-D.vocabulary.forEach(g => g.tags.forEach(t => { GROUP[t] = g.group; ORDER.push(t); }));
+PAGE.vocabulary.forEach(g => g.tags.forEach(t => { GROUP[t] = g.group; ORDER.push(t); }));
 const gclass = t => GROUP[t] ? "g-" + GROUP[t] : "";
 const info = t => `<span class="info" title="${esc(t)}">i</span>`;  // an explanation, on hover
 // a side pane that folds away to a narrow strip (‹ / ›), remembered for each tab in this browser
@@ -40,9 +40,9 @@ const chip = (t, extra = "") => `<span class="chip ${gclass(t)} ${extra}">${esc(
 
 // ---------- history ----------
 const usedBy = {}, textHist = {};
-D.history.forEach(h => {
+PAGE.history.forEach(h => {
   if (h.chant && h.chant !== "?") (usedBy[h.chant] = usedBy[h.chant] || []).push(h);
   (textHist[h.text] = textHist[h.text] || []).push(h);
 });
-const textTitle = {}; D.texts.forEach(t => textTitle[t.id] = t.title);
+const textTitle = {}; PAGE.texts.forEach(t => textTitle[t.id] = t.title);
 const lastUsed = id => (usedBy[id] || []).map(h => h.date).sort().pop() || "";

@@ -17,10 +17,10 @@ import xml.etree.ElementTree as ET
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
+import pitch   # noqa: E402
 
 FIFTHS_MAJOR = ['ces', 'ges', 'des', 'aes', 'ees', 'bes', 'f', 'c', 'g', 'd', 'a', 'e', 'b', 'fis', 'cis']   # -7 … 7
 FIFTHS_MINOR = ['aes', 'ees', 'bes', 'f', 'c', 'g', 'd', 'a', 'e', 'b', 'fis', 'cis', 'gis', 'dis', 'ais']
-SEMITONES = {'c': 0, 'd': 2, 'e': 4, 'f': 5, 'g': 7, 'a': 9, 'b': 11}
 NAMES = {'S_notes': ('soprano', 'sopranos', 's', 's.', 'treble', 'trebles'), 'A_notes': ('alto', 'altos', 'a', 'a.', 'contralto'),
          'T_notes': ('tenor', 'tenors', 't', 't.'), 'B_notes': ('bass', 'basses', 'b', 'b.', 'baritone')}
 LABELS = [('S_notes', 'Soprano'), ('A_notes', 'Alto'), ('T_notes', 'Tenor'), ('B_notes', 'Bass')]
@@ -77,13 +77,13 @@ def number(text, what, bar='', low=None, high=None, kind=int):
 def pitch_of(p, bar=''):
     """A <pitch> -> (LilyPond name, MIDI number): ('fis'', 66)."""
     step = (p.findtext('step') or '').strip().lower()
-    if step not in SEMITONES:
+    if step not in pitch.SEMITONES:
         raise ValueError(f'{"bar " + str(bar) + ": " if bar else ""}a note named {step!r}')
     octave = number(p.findtext('octave'), 'an octave', bar, 0, 9)
     alter = round(number(p.findtext('alter') or '0', 'an alteration', bar, -2, 2, float))
     marks = octave - 3                                     # LilyPond's c is the C below middle C (octave 3)
     name = step + {-2: 'eses', -1: 'es', 0: '', 1: 'is', 2: 'isis'}[alter] + ("'" * marks if marks > 0 else "," * -marks)
-    return name, 12 * (octave + 1) + SEMITONES[step] + alter
+    return name, 12 * (octave + 1) + pitch.SEMITONES[step] + alter
 
 
 def lily_pitch(p):

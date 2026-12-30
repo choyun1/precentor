@@ -1,10 +1,9 @@
 """Parse the chant .ly files (S/A/T/B \\relative variables) into note events."""
 import re
 from fractions import Fraction as F
-import relative
+import pitch, relative
 
 STEP = {'c': 0, 'd': 1, 'e': 2, 'f': 3, 'g': 4, 'a': 5, 'b': 6}
-PC = {'c': 0, 'd': 2, 'e': 4, 'f': 5, 'g': 7, 'a': 9, 'b': 11}
 NOTE_RE = re.compile(r"^([a-g])((?:isis|eses|ses|sas|is|es|s)?)([',]*)([!?]?)(\d+)?(\.*)$")
 VOICES = ['S_notes', 'A_notes', 'T_notes', 'B_notes']
 
@@ -37,8 +36,7 @@ class Note:
 
     @property
     def midi(self):
-        a = {'': 0, 'is': 1, 'isis': 2, 'es': -1, 's': -1, 'eses': -2, 'ses': -2, 'sas': -2}[self.acc]
-        return 48 + 12 * self.oct + PC[self.name] + a  # c = C3 = 48
+        return 48 + 12 * self.oct + pitch.SEMITONES[self.name] + pitch.ACCIDENTALS[self.acc]  # c = C3 = 48
 
     @property
     def diat(self):  # diatonic step number, for interval-size checks

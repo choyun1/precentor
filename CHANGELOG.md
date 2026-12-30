@@ -6,6 +6,12 @@ history.
 
 ## Unreleased
 
+- Music library: whether a piece is for the choir, the organ or both is decided in one place. The planner's list
+  doesn't change (0 of St. Peter's 720 rows). Where a PDF added in the planner is filed can: 15 of those rows, with
+  no voicing and an organ title (Improvisation, Voluntary IV, BWV 721), now go to the organ folder, as the list
+  already showed them. A piece marked "Used as: choir" is no longer filed as organ music because of its voicing.
+- Music library: two saves at once can no longer lose one, and a PDF is taken out again if the catalog can't be
+  written.
 - The chant editor starts a new chant as private (in `parish/chants/`). Choosing public now says that Sync
   publishes it. Before, public was chosen unless you changed it.
 - python-ly is no longer needed: `tools/relative.py` converts LilyPond's relative pitches itself. No output

@@ -3,17 +3,17 @@ const KEY = "precentor-edits-v1";
 let edits = {};
 try { edits = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { edits = {}; }
 function saveEdits() { try { localStorage.setItem(KEY, JSON.stringify(edits)); } catch (e) {} renderSavebar(); }
-const C = {}; D.chants.forEach(c => C[c.id] = c);
+const CHANTS = {}; PAGE.chants.forEach(c => CHANTS[c.id] = c);
 Object.keys(edits).forEach(id => {
-  if (!C[id]) { delete edits[id]; return; }
-  Object.keys(edits[id]).forEach(f => { if (JSON.stringify(C[id][f]) === JSON.stringify(edits[id][f])) delete edits[id][f]; });
+  if (!CHANTS[id]) { delete edits[id]; return; }
+  Object.keys(edits[id]).forEach(f => { if (JSON.stringify(CHANTS[id][f]) === JSON.stringify(edits[id][f])) delete edits[id][f]; });
   if (!Object.keys(edits[id]).length) delete edits[id];
 });
 try { localStorage.setItem(KEY, JSON.stringify(edits)); } catch (e) {}
 function val(c, f) { return edits[c.id] && f in edits[c.id] ? edits[c.id][f] : c[f]; }
 function setEdit(id, f, v) {
   edits[id] = edits[id] || {};
-  const orig = C[id][f];
+  const orig = CHANTS[id][f];
   if (JSON.stringify(orig) === JSON.stringify(v)) delete edits[id][f]; else edits[id][f] = v;
   if (!Object.keys(edits[id]).length) delete edits[id];
   saveEdits();
@@ -31,7 +31,7 @@ function csvField(v) { v = String(v ?? ""); return /[",\n]/.test(v) ? '"' + v.re
 function catalogText() {
   const cols = ["Chant", "Rating", "Mood", "Notes", "Pin"];
   const lines = [cols.join(",")];
-  D.chants.forEach(c => {
+  PAGE.chants.forEach(c => {
     const r = val(c, "rating");
     lines.push([c.id, r == null ? "" : r, val(c, "mood").join("; "), val(c, "notes"), (val(c, "pins") || []).join("; ")].map(csvField).join(","));
   });
@@ -55,7 +55,7 @@ async function saveCatalog() {
       : j.rebuilt === false ? "Saved to chant_notes.csv, but the page couldn't be refreshed: " + (j.log || "").trim().split("\n").pop()
       : "Saved.";
     if (j.ok) {                                   // what was saved is now the chant's own value: nothing left pending
-      Object.entries(edits).forEach(([id, e]) => { if (C[id]) Object.assign(C[id], e); });
+      Object.entries(edits).forEach(([id, e]) => { if (CHANTS[id]) Object.assign(CHANTS[id], e); });
       edits = {}; saveEdits();
     }
     renderSavebar(); return;

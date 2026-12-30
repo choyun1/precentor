@@ -827,6 +827,47 @@ class Library(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.L.clean({'Title': 'x', 'Used as': 'harp'})
 
+    def test_organ_or_choir_decided_once(self):
+        """The planner's list and where an added PDF is filed once disagreed for a piece with no Voicing: the page
+        guessed organ from the title (Voluntary, BWV 5xx), the filing didn't. Both now use library.used_for."""
+        self.assertTrue(self.L.is_organ({'Title': 'Voluntary IV, Adagio'}))
+        self.assertTrue(self.L.is_organ({'Title': 'Erbarme dich mein, o Herre Gott, BWV 721'}))
+        self.assertFalse(self.L.is_organ({'Title': 'Prelude for choir, SATB'}))
+        self.assertFalse(self.L.is_organ({'Title': 'Voluntary', 'Voicing': 'SATB'}))     # the voicing wins over the title
+        self.assertFalse(self.L.is_organ({'Voicing': 'organ', 'Used as': 'choir'}))     # and Used as over both
+        rows = self.L.rows_for_page([{'Title': 'Toccata', 'Composer': 'Widor'}, {'Title': 'Ave verum', 'Used as': 'both'}])
+        self.assertEqual([r['_for'] for r in rows], ['organ', 'both'])
+
+    def test_a_pdf_isnt_left_behind_when_the_catalog_cant_be_written(self):
+        from unittest import mock
+        import serve, base64
+        s = {'score folders': self.d, 'file new pdfs': '{composer}-{title}.pdf'}
+        def fail(rows, message):
+            raise OSError('disk full')
+        with mock.patch.object(self.L, 'settings', return_value=s), mock.patch.object(self.L, 'read', return_value=[]), \
+                mock.patch.object(serve, '_save_library', fail):
+            with self.assertRaises(OSError):
+                serve.api_library_add({'row': {'Title': 'Vigilate', 'Composer': 'Byrd'}, 'pdf': base64.b64encode(b'%PDF').decode()})
+        self.assertEqual([f for f in os.listdir(self.d) if f.endswith('.pdf')], [])
+
+    def test_library_writes_take_turns(self):
+        """Two saves at once could each read the catalog before the other wrote it, and one would be lost."""
+        import serve, threading, time
+        inside, most = [0], [0]
+        def slow(data):
+            inside[0] += 1
+            most[0] = max(most[0], inside[0])
+            time.sleep(0.05)
+            inside[0] -= 1
+        locked = serve._one_at_a_time(slow)
+        threads = [threading.Thread(target=locked, args=({},)) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(most[0], 1)
+        self.assertIs(serve.ROUTES['/api/library/save'].__doc__, serve.api_library_save.__doc__)
+
     def test_two_pieces_in_one_cell_of_the_record(self):
         """'; ' inside brackets ('(192; EH1982)') doesn't part two pieces: it once put '; EH1982)' in Bach's name."""
         import service
