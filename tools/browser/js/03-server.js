@@ -46,10 +46,10 @@ async function undoChange(i) {
   location.reload();                    // the page was rebuilt without that change
 }
 // Sync with GitHub: the button asks right beside it, then syncs; the (i) beside it says why one would
-const SYNC_WHY = "Everything you save here is kept on this computer at once, and Undo works without GitHub. Syncing adds:\n" +
-  "• a backup of your parish folder in your own GitHub account, safe if this computer is lost;\n" +
-  "• your other computers: their changes come here, and yours go there (sync before you switch);\n" +
-  "• updates to Precentor itself (it starts again on its own).";
+const SYNC_WHY = "Everything you save here is kept on this computer at once, and Undo works without GitHub. Syncing does three more things.\n" +
+  "• A backup of your parish folder is kept in your own GitHub account, in case this computer is lost.\n" +
+  "• Changes made on your other computers come here, and yours go there, so sync before you switch.\n" +
+  "• Updates to Precentor itself come in, and it then starts again on its own.";
 function syncPop(html, keep) {
   let pop = $("#syncpop");
   if (!pop) { pop = Object.assign(document.createElement("div"), {id: "syncpop", className: "pop"}); document.body.appendChild(pop); }

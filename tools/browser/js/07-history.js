@@ -62,7 +62,7 @@ function drawServices() {
     const items = e.items.filter(([k]) => !["organist", "note"].includes(k) && !PLUGIN_KEYS.has(k));
     return `<details class="card" style="padding:8px 14px;margin-bottom:6px"><summary>${swatch(d)}${esc(k)} · ${(SV.lect || {})[d] ? lectLink(SV.lect[d][2] + ", Year " + SV.lect[d][1], SV.lect[d][3]) + " · " : ""}${esc(e.order)} <span class="hint">· ${items.length} items${e.source === "file" ? " · from its file here" : " · from the imported record"}</span></summary>
       <ul style="margin:6px 0 2px 1.1em;padding:0">${items.map(([k, v]) => `<li>${itemText(e.order, k, v)}</li>`).join("")}</ul></details>`;
-  }).join("") + (dates.length > 200 ? '<p class="hint">Showing the 200 most recent: filter to find older ones.</p>' : "");
+  }).join("") + (dates.length > 200 ? '<p class="hint">Only the 200 most recent are shown. Filter the list to find older ones.</p>' : "");
 }
 function renderHistory() {
   const unc = PAGE.unconfirmed || [];
@@ -72,7 +72,7 @@ function renderHistory() {
       <td>${SERVER ? `<button class="small primary" onclick="markSung('${esc(u.name)}', this)">Mark as sung</button>` : `<span class="hint">${esc(u.name)}.txt</span>`}</td></tr>`).join("")}</table></div>` : "") +
     `<div class="seg" style="max-width:420px;margin-bottom:10px"><button class="${HISTORY_VIEW.mode !== "services" ? "on" : ""}" onclick="HISTORY_VIEW.mode='psalms'; renderHistory()">Psalms and chants</button><button class="${HISTORY_VIEW.mode === "services" ? "on" : ""}" onclick="HISTORY_VIEW.mode='services'; renderHistory()">Whole services</button></div>` +
     (HISTORY_VIEW.mode === "services" ? servicesRecord() :
-    `<input type="search" id="hq" placeholder="Filter by date, psalm or chant" style="width:min(420px,100%)">
+    `<input type="search" id="hq" placeholder="Filter by date, psalm, or chant" style="width:min(420px,100%)">
     <p class="count" id="hcount"></p><table class="hist" id="htab"></table>`);
   if (HISTORY_VIEW.mode === "services") { $("#sq").oninput = drawServices; $("#so").onchange = drawServices; drawServices(); return; }
   const draw = () => {

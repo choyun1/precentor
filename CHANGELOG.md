@@ -6,6 +6,10 @@ history.
 
 ## Unreleased
 
+- Wording on the page: some hints that were a label and a colon are now full sentences (for example "Showing the
+  first 80: narrow the filters to see others." is now "Only the first 80 are shown. Narrow the filters to see the
+  others."), the Sync tooltip's list is written in sentences, and lists of three or more take the Oxford comma
+  ("Single, double, or quadruple"). 23 lines of the page's scripts change; what the page does is unchanged.
 - The demo's welcome note is reworded into plain sentences (one sentence of the page's text; nothing else on the
   page changes). The README is reworded the same way, with no change to what it says, and its section on the tabs
   is now headed "The tabs of Precentor".

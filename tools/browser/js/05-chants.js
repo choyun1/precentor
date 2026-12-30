@@ -323,7 +323,7 @@ function renderChantsShell() {
     <h3>Mode</h3><select id="mode"><option value="">any</option><option>Major</option><option>Minor</option><option value="other">modal / other</option></select>
     <h3>Key</h3><select id="keyf"><option value="">any</option>${KEYS_PRESENT.map(k => `<option>${esc(k)}</option>`).join("")}</select>
     <h3>Source</h3><select id="srcf"><option value="">any</option>${SOURCES_PRESENT.map(g => `<option value="${esc(g)}">${esc(g.replace(/^The /, "").replace(" Chants", "").replace(/^[OS]/, x => x.toLowerCase()))}</option>`).join("")}</select>
-    <h3>Single, double or quadruple</h3><select id="sd"><option value="">any</option><option value="s">single</option><option value="d">double</option><option value="q">quadruple</option></select>
+    <h3>Single, double, or quadruple</h3><select id="sd"><option value="">any</option><option value="s">single</option><option value="d">double</option><option value="q">quadruple</option></select>
     <h3>Rating at least</h3><select id="rating"><option value="0">any</option>${[1, 2, 3, 4, 5].map(n => `<option>${n}</option>`).join("")}</select>
     <h3>Sort</h3><div id="sortbox">${sortControl("chants", false)}</div>
   </aside><div>
@@ -353,7 +353,7 @@ function renderTones() {
   $("#ccount").innerHTML = `${groups.filter(g => g.mode).length} tones with ${(PAGE.tones || []).length - 1} endings, and the tonus peregrinus, from the Liber usualis · mode: ` +
     [0].concat(modes.filter(m => m)).map(m => `<span class="link" style="${CHANT_VIEW.mode === m ? "font-weight:bold" : ""}" onclick="CHANT_VIEW.mode=${m}; renderChants()">${m ? ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"][m] : "all"}</span>`).join(" · ") +
     (modes.includes(0) ? ` · <span class="link" style="${CHANT_VIEW.mode === -1 ? "font-weight:bold" : ""}" onclick="CHANT_VIEW.mode=-1; renderChants()">peregrinus</span>` : "");
-  $("#clist").innerHTML = `<p class="hint" style="margin:0 0 10px">Each tone is printed as sung: the intonation (first verse only), the reciting note and the mediant cadence; then the reciting note and an ending. A tone's endings all share its first half, so pick whichever ending you like: the Liber chooses one to lead back into an antiphon, and without an antiphon the choice is yours. Notes in brackets are added or left out as the words need; ´ marks the notes that take an accented syllable. In the psalm builder, type <i>tone 1g2</i> in a chant box, or choose a tone and then its ending.</p>` +
+  $("#clist").innerHTML = `<p class="hint" style="margin:0 0 10px">Each tone is printed as sung: the intonation (first verse only), the reciting note, and the mediant cadence; then the reciting note and an ending. A tone's endings all share its first half, so pick whichever ending you like: the Liber chooses one to lead back into an antiphon, and without an antiphon the choice is yours. Notes in brackets are added or left out as the words need; ´ marks the notes that take an accented syllable. In the psalm builder, type <i>tone 1g2</i> in a chant box, or choose a tone and then its ending.</p>` +
     shown.map(g => `<div class="card">
       <h3 style="font-weight:normal;margin:0">${esc(g.label)}</h3>
       <div class="hint" style="margin:2px 0 6px">${esc(g.character)}${g.mode ? " · the spirit of the mode" : ""}</div>
