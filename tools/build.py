@@ -20,6 +20,7 @@ A Sunday file looks like this (one item per line; # starts a comment):
     gloria:  no                       # default: yes for Office/Evensong, no otherwise
     reprint: yes                      # reprint the chant at the top of a page (default yes)
     choir:   no                       # no choir this week: the psalm is said, so nothing to build
+    no music: yes                     # no music at all this Sunday (N/A): no choir, no organist, nothing to build
     sung:    yes                      # confirmed as sung: only then does it count in the history
 
 Several psalm: lines may follow one another; chant: lines belong to the psalm above them, and a
@@ -44,7 +45,7 @@ STYLE = os.path.join(ROOT, 'style', 'psalm-style.ily')
 def parse_sunday(path):
     import service
     sunday = {'date': None, 'service': 'Eucharist', 'gloria': None, 'reprint': True, 'sung': False, 'choir': True,
-         'items': [], 'music': [], 'chant_music': {}}
+         'no_music': False, 'items': [], 'music': [], 'chant_music': {}}
     verse = None                                   # a verse: line, collecting its indented lines
     for raw in paths.read(path).splitlines():
         line = raw.split('#', 1)[0].strip()
@@ -70,6 +71,8 @@ def parse_sunday(path):
             sunday['sung'] = val.lower() in ('yes', 'y', 'true', 'on')
         elif key == 'choir':
             sunday['choir'] = val.lower() not in ('no', 'n', 'false', 'off', 'none')
+        elif key == 'no music':
+            sunday['no_music'] = val.lower() in ('yes', 'y', 'true', 'on')
         elif key == 'psalm':
             sunday['items'].append({'spec': val, 'chants': []})
         elif key == 'intonation':
@@ -126,6 +129,8 @@ def parse_sunday(path):
             raise SystemExit(f'{path}: unknown line {line!r}')
     if verse is not None:
         _pointing(sunday, verse, path)
+    if sunday['no_music']:
+        sunday['choir'] = False                     # with no music the psalm, if there is one, is said
     if sunday['gloria'] is None:
         sunday['gloria'] = sunday['service'].lower() in ('office', 'evensong', 'morning prayer', 'evening prayer')
     if not sunday['date']:
@@ -822,6 +827,9 @@ def main():
     args = parser.parse_args()
 
     sunday = parse_sunday(args.sunday)
+    if sunday['no_music']:
+        print('No music this Sunday (no music: yes), so there is nothing to build.')
+        return
     if not sunday['choir']:
         print('No choir this week (choir: no): the psalm is said, so there is nothing to build.')
         return

@@ -93,12 +93,12 @@ def history():
                 filed.add(sunday['date'][:10])
             if not sunday['sung'] or not sunday['date']:
                 continue
-            if not sunday['choir']:                      # no choir: the psalms, said, with no chant
+            if not sunday['choir']:                      # no choir (or no music): the psalms, said, with no chant
                 for item in sunday['items']:
                     for path_, take in build.resolve(item['spec']):
                         verses = take or [verse['n'] for verse in pointed.load(path_)['verses']]
                         rows.append({'date': sunday['date'], 'text': os.path.basename(path_)[:-4], 'chant': '', 'source': 'new',
-                                     'verses': verse_span(verses), 'note': 'no choir that week'})
+                                     'verses': verse_span(verses), 'note': 'no music that week' if sunday['no_music'] else 'no choir that week'})
                 continue
             for plan in build.plan(sunday):
                 name = plan['id']
@@ -257,7 +257,7 @@ def calendar(weeks=110, today=None):
     for path in glob.glob(os.path.join(paths.SUNDAYS, '[!_]*.txt')):
         try:
             sunday = build.parse_sunday(path)
-            planned.setdefault(sunday['date'], []).append({'name': os.path.basename(path)[:-4], 'sung': sunday['sung'], 'choir': sunday['choir'],
+            planned.setdefault(sunday['date'], []).append({'name': os.path.basename(path)[:-4], 'sung': sunday['sung'], 'choir': sunday['choir'], 'noMusic': sunday['no_music'],
                 'chants': [chant for item in sunday['items'] for chant, _ in item['chants'] if chant not in ('???', '?')],
                 'psalms': [item['spec'] for item in sunday['items']]})
         except SystemExit:
@@ -328,6 +328,7 @@ def service_data():
     by_date = {}               # every service, by name: its file's name, or its date (and occasion, two in a day)
     for entry in service.all_services():
         by_date[entry['name']] = {'date': entry['date'], 'order': entry['order'], 'items': entry['items'], 'source': entry['source'],
+                              'noMusic': entry.get('no_music', False),
                               'psalms': [spec + (f" ({', '.join(chant.replace('tone:', 'Tone ') for chant in chants)})" if chants else '')
                                          for spec, chants in entry.get('psalms', [])]}
     # which lectionary day each date was or will be, to find the same Sunday in earlier years

@@ -284,8 +284,21 @@ def plain_hymns(hymn_list):
 
 
 # ------------------------------------------------------------------ the music of each service
+def not_applicable(value):
+    """N/A in a field: nothing goes in that place this Sunday (a parish's music schedule writes it so)."""
+    return re.sub(r'[\s.]', '', str(value or '')).lower() in ('n/a', 'na')
+
+
+def all_not_applicable(rows):
+    """Every row of one date in the imported record is N/A: a Sunday without music."""
+    return bool(rows) and all(not_applicable(row['item']) for row in rows)
+
+
 def music(sunday):
-    """The (key, value) service lines of a parsed Sunday, keys normalized, empty ones dropped."""
+    """The (key, value) service lines of a parsed Sunday, keys normalized, empty ones dropped. A Sunday with no
+    music (no music: yes) has none, whatever lines its file still holds."""
+    if sunday.get('no_music'):
+        return []
     return [(ALIASES.get(key, key), value) for key, value in sunday.get('music', []) if value.strip()]
 
 
@@ -325,7 +338,7 @@ def legacy_items(order, rows):
     got, extra = {}, []
     for row in rows:
         col, item = row['slot'], row['item'].strip()
-        if not item or item.upper() == 'N/A' or col == 'Psalm':
+        if not item or not_applicable(item) or col == 'Psalm':
             continue
         segs = []
         for part in outside_brackets(item):
@@ -374,7 +387,7 @@ def legacy_items(order, rows):
         if match and 'magnificat' in keys and 'nunc dimittis' in keys and key in ('magnificat', 'nunc dimittis'):
             got['magnificat'], got['nunc dimittis'] = 'Magnificat' + match.group(1), 'Nunc dimittis' + match.group(1)
     out = [(order_slot['key'], got[order_slot['key']]) for order_slot in order_slots if order_slot['key'] in got]
-    org = next((organist_row['organist'] for organist_row in rows if organist_row.get('organist') and organist_row['organist'] != 'N/A'), '')
+    org = next((organist_row['organist'] for organist_row in rows if organist_row.get('organist') and not not_applicable(organist_row['organist'])), '')
     return ([('organist', org)] if org else []) + out + [('also', extra_item) for extra_item in extra]
 
 
@@ -398,9 +411,10 @@ def all_services(refresh=False):
         name = os.path.basename(path)[:-4]
         if not sunday['date']:
             continue                                   # a psalm on its own, not a service
-        if items:
+        if items or sunday['no_music']:
             covered.add(sunday['date'][:10])
         out.append({'date': sunday['date'][:10], 'name': name, 'order': order_of(sunday), 'items': items, 'source': 'file',
+                    'no_music': sunday['no_music'],
                     'psalms': [(item['spec'], [n for n, _ in item['chants'] if n not in ('???', '?')]) for item in sunday['items']]})
     by_date = {}                                            # one service per date and occasion (Advent 4 and Christmas Eve)
     for row in schedule():
@@ -412,10 +426,10 @@ def all_services(refresh=False):
         if date in covered:
             continue
         order = order_name(occ, occ)
-        psalms = [(psalm_row['item'], []) for psalm_row in rows if psalm_row['slot'] == 'Psalm' and psalm_row['item'].strip().upper() != 'N/A']
+        psalms = [(psalm_row['item'], []) for psalm_row in rows if psalm_row['slot'] == 'Psalm' and not not_applicable(psalm_row['item'])]
         name = date if per_day[date] == 1 else f"{date} {occ}".strip()
         out.append({'date': date, 'name': name, 'order': order, 'items': legacy_items(order, rows), 'source': 'schedule',
-                    'occasion': occ, 'psalms': psalms})
+                    'occasion': occ, 'psalms': psalms, 'no_music': all_not_applicable(rows)})
     _services = sorted(out, key=lambda entry: (entry['date'], entry['name']))
     return _services
 
@@ -480,12 +494,12 @@ def schedule_rows():
 
 
 def placeholder(item):
-    """Not a piece: '???', 'TBD', or a word a parish writes in a piece's place (parish.txt "not music:", say
+    """Not a piece: '???', 'TBD', 'N/A', or a word a parish writes in a piece's place (parish.txt "not music:", say
     SNOW DAY for a service that was canceled)."""
     import lectionary
     text = re.sub(r'[\s?.\-–—]', '', str(item or '')).lower()
     words = {re.sub(r'[\s?.\-–—]', '', word).lower() for word in lectionary.PARISH.get('not music', '').split(',')}
-    return not text or text in ({'tbd', 'tba'} | words - {''})
+    return not text or not_applicable(item) or text in ({'tbd', 'tba'} | words - {''})
 
 
 def not_music():

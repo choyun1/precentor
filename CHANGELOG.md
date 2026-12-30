@@ -6,6 +6,16 @@ history.
 
 ## Unreleased
 
+- A Sunday can be marked as having no music: **no music this Sunday (N/A)** under Options in the Service planner
+  (`no music: yes` in the Sunday file). The psalm is then said, the rest of the service is put aside, nothing is
+  listed as still empty, and Coming up, the record, and "Before on" say "no music (N/A)". N/A typed in a single
+  field is now taken as "nothing here": it counts as filled in, gets no library or "not done here before" hint,
+  and never enters the repertoire. Changes to existing output: in St. Peter's record, the three dates with N/A in
+  every row (2025-07-20, 2025-07-27, and 2025-08-03) now open as Sundays without music instead of as empty
+  services, and the page's data gains a `noMusic` field on each service and planned Sunday. No other service's
+  data changes; this was checked by listing the dates `service.all_services()` marks as without music, and by
+  counting N/A entries in `service.repertoire()` (0). Tested by three unit tests (`tests/test_tools.py`,
+  `Service`) and a new step in `tests/ui_check.mjs`.
 - The tools' and the page's local names are now words (for example `match` instead of `m`, `chant` instead of
   `c`). 1,135 lines of the page's scripts and 2,742 lines of the Python tools and tests change. What the
   tools and the page do is unchanged: the unit tests and the headless page check (`tests/ui_check.mjs`) pass as

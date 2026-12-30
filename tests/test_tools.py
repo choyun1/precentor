@@ -633,6 +633,38 @@ class Service(unittest.TestCase):
         self.assertIsNone(service.find_anthem('Ave verum corpus - William Byrd', lib))
         self.assertEqual(service.find_anthem('Ave verum corpus - W. A. Mozart', lib)['file'], 'ave-mozart')
 
+    def _sunday(self, text):
+        file = tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False)
+        file.write(text)
+        file.close()
+        try:
+            return build.parse_sunday(file.name)
+        finally:
+            os.unlink(file.name)
+
+    def test_a_sunday_without_music(self):
+        """no music: yes marks the whole Sunday N/A: no choir, and no service lines, even ones left in the file."""
+        sunday = self._sunday('date: 2027-07-18\npsalm: 23\nno music: yes\nopening: 390\n')
+        self.assertTrue(sunday['no_music'])
+        self.assertFalse(sunday['choir'])
+        self.assertEqual(service.music(sunday), [])
+        self.assertFalse(self._sunday('date: 2027-07-18\npsalm: 23\n')['no_music'])
+
+    def test_not_applicable_in_one_field(self):
+        """N/A in one field is not a piece: it is kept for the schedule but never counts as repertoire."""
+        sunday = self._sunday('date: 2027-07-18\nagnus dei: N/A\nopening: 390\n')
+        self.assertIn(('agnus dei', 'N/A'), service.music(sunday))
+        for typed in ('N/A', 'n/a', ' NA ', 'N/A.'):
+            self.assertTrue(service.not_applicable(typed), typed)
+            self.assertTrue(service.placeholder(typed), typed)
+        self.assertFalse(service.not_applicable('Nativity - Smith'))
+
+    def test_imported_dates_all_na_are_without_music(self):
+        rows = [{'item': 'N/A'}, {'item': 'n/a'}]
+        self.assertTrue(service.all_not_applicable(rows))
+        self.assertFalse(service.all_not_applicable(rows + [{'item': '390 (EH1982)'}]))
+        self.assertFalse(service.all_not_applicable([]))
+
 
 
 class Library(unittest.TestCase):

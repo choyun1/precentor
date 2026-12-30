@@ -37,6 +37,8 @@ function hymnsOf(slotValue) {
   if (parts.length > 1) { const hymns = parts.map(hymnOf); if (hymns.every(Boolean)) return hymns; }
   const hymn = hymnOf(slotValue); return hymn ? [hymn] : [];
 }
+// N/A in a field: nothing goes in that place this Sunday (the music schedule writes it so)
+const isNA = value => /^n\s*\/?\s*a\.?$/i.test(String(value || "").trim());
 const normT = raw => String(raw || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function splitPiece(slotValue) {
   slotValue = String(slotValue); const match = slotValue.match(/\s*\([^)]*\d[^)]*\)\s*$/), rest = match ? slotValue.slice(0, match.index) : slotValue;   // '(1944 - 2013)' has a ' - '
@@ -77,6 +79,7 @@ function prefillService(date) {
   B.svc = {}; B.also = ""; B.note = ""; B.extra = {}; B.showOpt = new Set(); B.seq = [];
   const entry = serviceOn(date);
   if (entry && entry.order !== ORDER_NAMES[0]) B.service = entry.order;
+  if (entry && entry.noMusic) B.noMusic = true;          // the record has N/A in every row: a Sunday without music
   if (entry) entry.items.forEach(([key, slotValue]) => {
     if (PLUGIN_KEYS.has(key)) B.extra[key] = (B.extra[key] ? B.extra[key] + "\n" : "") + slotValue; else if (key === "note") B.note += (B.note ? "\n" : "") + slotValue;
     else { if (key === "also") B.also += (B.also ? "\n" : "") + slotValue; else B.svc[key] = slotValue; if (key !== "organist") B.seq.push([key, slotValue]); }
@@ -96,6 +99,7 @@ function previousService(date, order) {
 }
 function slotHint(slot, value, where) {
   const slotValue = (value !== undefined ? value : (B.svc[slot.key] || "")).trim(); if (!slotValue) return "";
+  if (isNA(slotValue)) return '<span class="hint">N/A: nothing in this place this Sunday</span>';
   const hymns = slot.kind === "music" ? [] : hymnsOf(slotValue);
   if (hymns.length && !hymns.every(hymn => hymn.service)) {
     return hymns.map(hymn => {
@@ -116,7 +120,7 @@ function slotHint(slot, value, where) {
 }
 function anthemBox(key) {
   const slotValue = (B.svc[key] || "").trim();
-  if (!slotValue || hymnsOf(slotValue).length) return "";
+  if (!slotValue || isNA(slotValue) || hymnsOf(slotValue).length) return "";
   const anthem = findAnthem(slotValue), pieceTitle = splitPiece(slotValue)[0], id = sid(key);
   return `<details ${anthem ? "" : "open"}><summary class="hint">${anthem ? "Words" + (anthem.source ? " (" + esc(anthem.source) + ")" : "") + ": on file" : "No words on file for this piece yet: paste them here (or leave empty)"}</summary>
     <input type="text" id="asrc-${id}" value="${esc(anthem ? anthem.source : "")}" placeholder="Who wrote the words, or where they come from (optional), e.g. Kolbeinn Tumason (1173–1208) or John 3:16" style="width:100%;margin:6px 0">
@@ -145,7 +149,7 @@ function beforeCard() {
   const same = prior.filter(key => readingsOf(key)[1] === today[1]), other = prior.filter(key => readingsOf(key)[1] !== today[1]);
   const one = (serviceKey, open) => {
     const entry = SV.byDate[serviceKey], items = entry.items.filter(([key]) => !["organist", "note"].includes(key) && !PLUGIN_KEYS.has(key));
-    return `<details ${open ? "open" : ""} style="margin:4px 0"><summary>${esc(serviceKey)} <span class="hint">· ${esc(readingsOf(serviceKey)[2])}, Year ${esc(readingsOf(serviceKey)[1])}${entry.order !== ORDER_NAMES[0] ? " · " + esc(entry.order) : ""}</span></summary>
+    return `<details ${open ? "open" : ""} style="margin:4px 0"><summary>${esc(serviceKey)} <span class="hint">· ${esc(readingsOf(serviceKey)[2])}, Year ${esc(readingsOf(serviceKey)[1])}${entry.order !== ORDER_NAMES[0] ? " · " + esc(entry.order) : ""}${entry.noMusic ? " · no music (N/A)" : ""}</span></summary>
       <ul style="margin:4px 0 2px 1.1em;padding:0">${(entry.psalms || []).map(psalm => `<li><span class="hint">Psalm:</span> ${esc(psalm.replace(/\s*\(\)$/, ""))}</li>`).join("")}${items.map(([key, slotValue]) => `<li>${itemText(entry.order, key, slotValue)}</li>`).join("")}</ul></details>`;
   };
   const lastSame = same[0] ? SV.byDate[same[0]] : null;
@@ -166,7 +170,7 @@ function seqCard() {
     const placeholders = {lesson: "e.g. Isaiah 40:1-11 (the summary comes from earlier years) or Isaiah 40:1-11 | summary", hymn: "hymn number, e.g. 102", anthem: "Title - Composer (dates), or a hymn number", music: "Title - Composer (dates)"}[slot.kind] || "";
     const hint = slot.kind === "lesson" ? lessonHint(slotValue, n) : slotHint(slot, slotValue, "seq:" + i);
     return `<div class="seqrow"><select onchange="B.seq[${i}][0]=this.value; renderBuilder()">${opts}</select>
-      <div><input type="text" class="fill" data-todo="${esc(slot.label.replace(/\s*\{hymn\|anthem\}/, ""))}" value="${esc(slotValue)}" ${list ? `list="${list}"` : ""} placeholder="${esc(placeholders)}" onchange="B.seq[${i}][1]=libComplete(this.value); renderBuilder()" style="width:100%">
+      <div><input type="text" class="fill" data-todo="${esc(slot.label.replace(/\s*\{hymn\|anthem\}/, ""))}" value="${esc(slotValue)}" ${list ? `list="${list}"` : ""} placeholder="${esc(placeholders)}" onchange="B.seq[${i}][1]=isNA(this.value) ? 'N/A' : libComplete(this.value); renderBuilder()" style="width:100%">
         <div class="svhint">${hint}</div><div class="svextra">${slot.kind === "anthem" ? seqAnthemBox(i) : libFamilies().includes(family(slot)) ? libAddBox("seq" + i, slotValue, family(slot) === "organ") : ""}</div></div>
       <div class="seqbtn"><span class="link" title="move up" onclick="seqMove(${i},-1)">↑</span> <span class="link" title="move down" onclick="seqMove(${i},1)">↓</span> <span class="link" title="remove" onclick="B.seq.splice(${i},1); renderBuilder()">✕</span></div></div>`;
   }).join("");
@@ -194,7 +198,7 @@ function lessonHint(slotValue, n) {
   return `<span class="hint">The ${ORDINALS[n - 1] || n + "th"} Lesson: ${esc(ref)}${summary ? " (" + esc(summary) + ")" : ' · <span class="warn">no summary yet: add one after a |</span>'}</span>`;
 }
 function seqAnthemBox(i) {
-  const slotValue = (B.seq[i][1] || "").trim(); if (!slotValue || hymnsOf(slotValue).length) return "";
+  const slotValue = (B.seq[i][1] || "").trim(); if (!slotValue || isNA(slotValue) || hymnsOf(slotValue).length) return "";
   const anthem = findAnthem(slotValue);
   const [pieceTitle] = splitPiece(slotValue), id = "seq" + i;
   return `<details><summary class="hint">${anthem ? "Words" + (anthem.source ? " (" + esc(anthem.source) + ")" : "") + ": on file" : "No words on file yet: paste them here"}</summary>
@@ -213,6 +217,9 @@ async function saveSeqAnthem(i) {
 }
 function serviceCard() {
   if (!ORDER_NAMES.length) return "";
+  if (B.noMusic) return `<div class="card"><h3 class="ctitle">The rest of the service <span class="hint">· ${esc(curOrder())}</span></h3>
+    <p class="hint" style="margin:0">There is no music this Sunday (N/A), so the service has no organist, hymns, or pieces to plan. To plan them, untick <i>no music</i> under Options.</p>
+    ${PLUGINS.rows.map(pluginRow => pluginRow()).join("")}</div>`;
   if (isSeq()) return seqCard();
   const order = curOrder(), slots = slotsOf(order), prev = previousService(B.date, order);
   const shown = slots.filter(slot => !slot.optional || B.svc[slot.key] || B.showOpt.has(slot.key));
@@ -240,7 +247,7 @@ function repLists() {
   return fams.map(familyName => `<datalist id="rep-${sid(familyName)}">${libFamilies().includes(familyName) ? libOptions(familyName) : REPERTOIRE[familyName].map(entry => `<option value="${esc(entry[0])}">${entry[1].length}× · last ${esc(entry[1][entry[1].length - 1])}</option>`).join("")}</datalist>`).join("");
 }
 function setSvc(key, slotValue) {
-  B.svc[key] = libComplete(slotValue);
+  B.svc[key] = isNA(slotValue) ? "N/A" : libComplete(slotValue);
   if (B.svc[key] !== slotValue.trim()) { renderBuilder(); return; }     // the composer from the library: shown in the box
   refreshSlot(key);
   // the Nunc dimittis usually follows the Magnificat's setting (and the other way round, for a setting of both in the
