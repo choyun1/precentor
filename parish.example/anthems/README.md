@@ -1,4 +1,4 @@
-One file per anthem, written by the planner when you paste an anthem's words:
+This folder holds one file per anthem, which the planner writes when you paste an anthem's words:
 
     title:    Ave verum corpus
     composer: W. A. Mozart (1756-1791)

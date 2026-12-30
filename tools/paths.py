@@ -5,7 +5,7 @@ tones. Everything belonging to one parish lives in its own folder, `parish/` ins
 (its own private git repository):
 
     parish/parish.txt          name, lectionary track, patronal feast, Christmas psalms
-    parish/chant_notes.csv     your ratings, mood tags and notes on every chant
+    parish/chant_notes.csv     your ratings, mood tags, and notes on every chant
     parish/chants/             chants you may not publish (still under copyright), with catalog.csv
     parish/sundays/            one file per Sunday or service
     parish/output/             the PDFs and images built from them
@@ -126,7 +126,7 @@ def _read(path):
 
 
 def catalog():
-    """Every chant: the facts from each catalog.csv, plus your rating, mood and notes."""
+    """Every chant: the facts from each catalog.csv, plus your rating, mood, and notes."""
     rows, seen = [], {}
     for d in CHANT_DIRS:
         for r in _read(os.path.join(d, 'catalog.csv')):

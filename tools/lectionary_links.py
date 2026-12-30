@@ -10,7 +10,7 @@ and feast to the day Precentor's lectionary has for that date, and keeps the num
 reference/lectionary_links.csv, saving after each month (so stopping it keeps what it found). One
 three-year cycle is enough, since the same page serves the same day every third year. The site keeps
 no months before December 2025, so by default this reads from Advent last year to the end of the
-year after next, which covers Years A, B and C. A day still missing links to its month's calendar
+year after next, which covers Years A, B, and C. A day still missing links to its month's calendar
 instead. Run it again if the site changes.
 """
 import csv, datetime as dt, html, os, re, sys, time, urllib.request

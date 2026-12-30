@@ -4,7 +4,7 @@
     python tools/check_texts.py              # all files in texts/
     python tools/check_texts.py texts/Psalm_019.txt
 
-Pointing (| . * = † —) and quote style are ignored; words, spelling, capitals and punctuation are compared.
+Pointing (| . * = † —) and quote style are ignored; words, spelling, capitals, and punctuation are compared.
 """
 import json, os, re, sys, glob
 

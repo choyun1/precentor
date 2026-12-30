@@ -557,7 +557,7 @@ def lilypond_exe():
         return str(lilypond.executable())
     except Exception:
         raise SystemExit('LilyPond not found. Install it from https://lilypond.org/download.html (on Windows, unzip it '
-                         'into Program Files, your home folder or Downloads, where Precentor looks for it), or set '
+                         'into Program Files, your home folder, or Downloads, where Precentor looks for it), or set '
                          'LILYPOND to the program\'s path, or run: python -m pip install lilypond')
 
 
@@ -649,7 +649,7 @@ KEEP = '\\noPageBreak'
 
 def choir_ly(sunday, psalms, chants, tags, outdir, reprints=frozenset()):
     """reprints: set of (psalm index, verse number) before which the current chant is printed again.
-    No page break comes between a chant, the title and the first two verses under it, nor before a psalm's last
+    No page break comes between a chant, the title, and the first two verses under it, nor before a psalm's last
     verse (or the Gloria Patri after it), so no verse is left alone at the foot or the top of a page."""
     L = header(outdir)
     for name, tag in tags.items():
