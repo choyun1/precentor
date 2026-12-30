@@ -22,7 +22,7 @@ It was built for the weekly use of one parish, St. Peter's Episcopal Church in C
 &emsp;3.1&ensp;[Orders of service](#orders-of-service)<br>
 &emsp;3.2&ensp;[Plainchant psalm tones](#plainchant-psalm-tones)<br>
 &emsp;3.3&ensp;[The text format](#the-text-format)<br>
-&emsp;3.4&ensp;[Precentor](#precentor)<br>
+&emsp;3.4&ensp;[The tabs of Precentor](#the-tabs-of-precentor)<br>
 &emsp;3.5&ensp;[Your parish folder](#your-parish-folder)<br>
 4&ensp;The project<br>
 &emsp;4.1&ensp;[Roadmap](#roadmap)<br>
@@ -32,14 +32,17 @@ It was built for the weekly use of one parish, St. Peter's Episcopal Church in C
 
 ## What it's for
 
-- **The texts.** All 150 psalms and the 21 canticles of the Daily Office in the words of the 1979 BCP, checked word for word by `tools/check_texts.py` against digital copies of the book (the psalms against bcponline.org's text, the canticles against the Venite project's), in a plain-text format anyone can edit.
-- **Anglican chant.** 324 public-domain chants (221 of them from the *New Cathedral Psalter Chants* of 1909), single, double and quadruple, with a catalog (composer, dates, key, mode) and notation and playback for each. The build checks that a double chant comes out even, lets the second half repeat († on a verse) fall where the Sunday needs it, and shows how the key moves at a change of chant.
-- **Plainchant.** The Gregorian psalm tones of the Liber usualis, every tone and ending, set to any text automatically by the natural stress of the words, with the intonation and flex.
-- **The lectionary.** The psalms appointed by the Revised Common Lectionary (Episcopal), Years A, B and C, both tracks, with the verses as printed, optional verses included.
-- **Choosing.** Mood tags on every psalm and on any chant you tag, matched against each other; what you sang last time on the same Sunday of the lectionary; how long since each chant was used.
-- **The record.** The whole service, every Sunday: the history of every chant, hymn and anthem, for planning and for downloading as a table.
+Precentor holds all 150 psalms and the 21 canticles of the Daily Office in the words of the 1979 BCP, in a plain-text format anyone can edit. `tools/check_texts.py` checks them word for word against digital copies of the book: the psalms against bcponline.org's text, and the canticles against the Venite project's.
 
-**Pointing.** The texts here are unpointed, because the pointing in printed psalters (the Anglican Chant Psalter and others) is the publishers' work and can't be shared. The plainchant tones need no pointing. For Anglican chant, point the psalms you sing in the browser's pointing editor (or by hand, in the [text format](#the-text-format)); your pointing is saved in your parish folder.
+It comes with 324 public-domain Anglican chants, single, double and quadruple, of which 221 are from the *New Cathedral Psalter Chants* of 1909. Each has a row in a catalog (composer, dates, key, mode), and each can be shown in notation and played. The build checks that a double chant comes out even, lets the repeat of the chant's second half (marked by a † on a verse) fall where the Sunday needs it, and shows how the key moves at a change of chant.
+
+It also has every tone and ending of the Gregorian psalm tones in the Liber usualis. A tone is set to any text automatically, by the natural stress of the words, with its intonation and flex.
+
+The lectionary in Precentor is the psalm table of the Revised Common Lectionary (Episcopal) for Years A, B and C, both tracks, with the verses as printed and the optional verses included.
+
+To help choose a chant, every psalm has mood tags, and so does any chant you tag; the planner matches the two. It also shows what was sung the last time the same Sunday of the lectionary came round, and how long it has been since each chant was used. The Sunday files record the whole service each week, so the history of every chant, hymn and anthem can be used in planning and downloaded as a table.
+
+Pointing is the marking in a psalm's text that shows which syllables go to which note of the chant. The texts here are not pointed, because the pointing in printed psalters (the Anglican Chant Psalter and others) is the publishers' work and can't be shared. The plainchant tones need no pointing. For Anglican chant, you point the psalms you sing in the browser's pointing editor (or by hand, in the [text format](#the-text-format)), and your pointing is saved in your parish folder.
 
 ## Getting started
 
@@ -49,21 +52,21 @@ It was built for the weekly use of one parish, St. Peter's Episcopal Church in C
 
 ## Gallery
 
-**The service planner.** Pick a date: the appointed psalm comes up with its mood tags, then the chant, the † and the rest of the service, laid out by that day's order of service.
+The first picture shows the service planner. When you pick a date, the appointed psalm comes up with its mood tags, followed by the chant, the † and the rest of the service, laid out by that day's order of service.
 
 ![The service planner: the appointed psalm with its mood tags, the chant, and the rest of the service](docs/images/planner.png)
 
-**Choosing a chant.** Every chant in notation, with playback, filtered by mood, key, mode or rating and sorted by best match for the psalm, key or longest since used. The plainchant tones are offered too.
+The next picture shows the chant picker. It shows every chant in notation, with playback, and can filter them by mood, key, mode or rating and sort them by how well they match the psalm, by key, or by how long since each was used. The plainchant tones are offered there too.
 
 ![The chant picker](docs/images/chant-picker.png)
 
-**A plainchant page.** The tone on a four-line staff, then every verse pointed for it in words: a stroke where the cadence begins, the accented syllables in bold, the intonation in brackets. ([the whole PDF](docs/examples/psalm-22-tone-VIIa.pdf))
+This picture shows a plainchant page, Psalm 22 set to Tone VIIa. The tone is printed on a four-line staff, and every verse below it is pointed for the tone in words. A stroke marks where the cadence begins, the accented syllables are in bold, and the intonation is in brackets. The whole PDF is [here](docs/examples/psalm-22-tone-VIIa.pdf).
 
 <img src="docs/images/plainchant-page.png" alt="Psalm 22 set to Tone VIIa" width="640">
 
-**The Psalms tab.** Every text, pointed. With the launcher, tick *edit the pointing* and click a verse to change it for good; the text as it was before its first change is kept (`parish/texts/originals/`), changed verses are marked ✱, and the original can always be put back.
+The Psalms tab (not pictured) shows every text with its pointing. With the launcher running, you can tick *edit the pointing* and click a verse to change it for good. The text as it was before its first change is kept (`parish/texts/originals/`), changed verses are marked ✱, and the original can always be put back.
 
-**The Chants tab.** Every chant in a list, with its key, its moods, your rating, when you last used it and where it comes from (the Anglican Chant Psalter, the New Cathedral Psalter Chants of 1909 …); click a column's heading to sort by it (again to reverse), and a chant to open it: the music, Play, the psalm the Anglican Chant Psalter sets it to, and your notes (where a chant they mention, Turle-2, shows by its name, Turle in D minor).
+The last picture shows the Chants tab, which lists every chant with its key, its moods, your rating, when you last used it and where it comes from (the Anglican Chant Psalter, the New Cathedral Psalter Chants of 1909 …). Clicking a column's heading sorts the list by it, and clicking again reverses the order. Clicking a chant opens it, with the music, Play, the psalm the Anglican Chant Psalter sets it to, and your notes. In the notes, a chant they mention by its file name (Turle-2) shows by its name (Turle in D minor).
 
 ![The Chants tab](docs/images/chants.png)
 
@@ -74,17 +77,17 @@ Double-click **Precentor.bat** and open the **Service planner** tab.
 1. **Pick the date.** The lectionary psalm is filled in (in the Season after Pentecost, the track set in `parish.txt` first); *The text* opens exactly the verses appointed.
 2. **Choose a chant.** **Choose…** opens the picker; click **Use**. The menu beside it transposes the chant for this Sunday (C minor, down 2): the PDF prints it in that key, and ▶ Play plays it there (`chant: Turle-2 down 2` in the Sunday file). Chants are shown as service sheets name them, *Turle in D minor*, with a number where one composer has two in a key; the file name (Turle-2) stays underneath. Add a change of chant partway, or another psalm, the same way. Verses the lectionary prints in brackets (`90:1-8,(9-11),12`) are left out unless you tick *sing the optional verses* (the default is `optional_verses:` in `parish.txt`). In *The text*, click a verse number to put the † on it or take it off, for this Sunday only, and ✎ beside a verse to point it differently for this service only (a `verse:` line in the Sunday file; the text keeps its own pointing, and the build checks the words still match the BCP); the planner says at once whether each double chant comes out even. Under the chant in the preview, *change the music for this service* opens the music editor for this service only, as with the pointing: leave a voice empty and it doesn't sing, or take one note out of a divided chord (`<a f>2` to `a2`). The Sunday file keeps the changed voices (`music:   A_notes silent`), the chant itself is unchanged, and *put the chant's own music back* undoes it.
 3. **Check it.** *Preview* shows the page straight away; **Exact PDF preview** runs LilyPond and shows the real thing. *Before on Proper 27* shows what was sung the last time these readings came round, three or six years ago, and the same day in the other years of the cycle.
-4. **The rest of the service.** Fill in the prelude, hymns, anthems and postlude. Type a hymn number (`390`, `LEVAS 114`) and its title appears with when it was last sung; the voluntary and anthem boxes suggest everything done before; service music carries on from the last service of the same kind. Paste an anthem's words once and they're kept in `parish/anthems/`. If you keep a music library (`parish/library/`), the anthem boxes offer its choir pieces for the day's season first, the prelude and postlude its organ music, and an Evensong's Magnificat, Nunc dimittis and Preces its canticle settings and responses, with where the copies are and a link to the PDF.
+4. **Fill in the rest of the service:** the prelude, hymns, anthems and postlude. Type a hymn number (`390`, `LEVAS 114`) and its title appears with when it was last sung; the voluntary and anthem boxes suggest everything done before; service music carries on from the last service of the same kind. Paste an anthem's words once and they're kept in `parish/anthems/`. If you keep a music library (`parish/library/`), the anthem boxes offer its choir pieces for the day's season first, the prelude and postlude its organ music, and an Evensong's Magnificat, Nunc dimittis and Preces its canticle settings and responses, with where the copies are and a link to the PDF.
 5. **Save & build.** The PDF and the images for the leaflet appear as links. Any cards your parish's plugins add (a weekly email, a music schedule) come below.
 6. **Sync with GitHub.** Saving keeps everything on your computer at once, and Undo works without GitHub. The button at the top (the number on it is how many changes aren't online yet; a green ✓ when there are none) asks right beside it, then syncs; the ⓘ next to it says why. Syncing does three more things: a **backup** of your parish folder in your own GitHub account; your **other computers**, whose changes come here and yours go there (sync before you switch computers); and **updates** to the tools (Precentor starts again by itself to use them). In the precentor folder itself Sync only brings updates in: it never commits what you change there by hand, and sends only what Precentor saved there (a public-domain chant, say).
 
-**Undo.** Every save is kept on your computer as you go: a Sunday, chant notes or a pin, a verse's pointing, an anthem's words, marking a service as sung. **↶ Undo** at the top takes back the last one; **Changes** lists them all, newest first, each with its own Undo. An undo is a change too, so it can be undone. (This uses git in your `parish/` folder; if that folder isn't a git repository yet, the launcher starts one there, kept on your computer only.)
+Every save is kept on your computer as you go, whether it is a Sunday, chant notes or a pin, a verse's pointing, an anthem's words, or marking a service as sung. **↶ Undo** at the top takes back the last one, and **Changes** lists them all, newest first, each with its own Undo. An undo is a change too, so it can be undone. (This uses git in your `parish/` folder; if that folder isn't a git repository yet, the launcher starts one there, kept on your computer only.)
 
-**Liturgical colors.** A dot beside each date in Coming up, the planner and History shows the day's color: the Episcopal Church's customary ones, by season, with the feasts that take their own. A parish changes any of them in `parish.txt` (`season_colors:`, `day_colors:`, `color_shades:`).
+A dot beside each date in Coming up, the planner and History shows the day's liturgical color. The colors are the Episcopal Church's customary ones, by season, with the feasts that take their own. A parish changes any of them in `parish.txt` (`season_colors:`, `day_colors:`, `color_shades:`).
 
-**No choir this week** (under Options) is for the Sundays the psalm is said: the chant boxes give way, there's nothing to build, and the history and Coming up show "no choir" (`choir: no` in the Sunday file).
+**No choir this week** (under Options) is for the Sundays when the psalm is said. The chant boxes are taken away, there's nothing to build, and the history and Coming up show "no choir" (`choir: no` in the Sunday file).
 
-**Psalm only**, at the top, hides the rest of the service: for a rehearsal or a one-off, with or without a date. A service in a free order (Lessons and Carols: lessons, hymns and carols in any order) shows as a list to add to and rearrange, starting from last year's if you like; lessons are numbered for you.
+**Psalm only**, at the top, hides the rest of the service, for a rehearsal or a one-off, with or without a date. A service in a free order (Lessons and Carols: lessons, hymns and carols in any order) shows as a list to add to and rearrange, starting from last year's if you like; lessons are numbered for you.
 
 ## From the command line
 
@@ -107,7 +110,7 @@ To change chant partway, add `chant: Smart-1 from 9`; for a psalm tone, `tone: 7
 
 The build prints its checks (double chants coming out even, keys at a change of chant), then writes to `parish/output/2026-11-08/` the choir's PDF (a chant is printed again at the top of a page when its verses continue there), the LilyPond file behind it, and the cropped images, numbered in the order they're sung. `--check` shows only the checks; `--pdf-only` skips the images. `python tools/lectionary.py 2026-11-08 8` lists the next eight Sundays' psalms.
 
-**Links to the readings.** Wherever the planner names a day (Proper 27, Year A), it links to that day on the Episcopal Church's lectionary site. The site numbers its pages, so `python tools/lectionary_links.py` reads its month pages once and keeps the numbers in `reference/lectionary_links.csv` (the launcher runs it the first time); a day it hasn't found yet links to its month's calendar.
+Wherever the planner names a day (Proper 27, Year A), it links to that day's readings on the Episcopal Church's lectionary site. The site numbers its pages, so `python tools/lectionary_links.py` reads its month pages once and keeps the numbers in `reference/lectionary_links.csv` (the launcher runs it the first time); a day it hasn't found yet links to its month's calendar.
 
 ## Orders of service
 
@@ -175,15 +178,15 @@ Psalm 19 | Caeli enarrant
 
 LORD, GOD and YAHWEH are set in small capitals automatically, and straight quotes become curly ones. `python tools/check_texts.py` reports any word that differs from the 1979 BCP and any verse without exactly one `*`. Every typographic choice (typeface, bar height, brackets, indents, verse spacing) is a named setting at the top of `style/psalm-style.ily`.
 
-## Precentor
+## The tabs of Precentor
 
-- **Coming up**: the next Sundays and feasts, one line each; click one for its psalms, moods and chant ideas. Each line has a **Remove** button for a day your parish won't keep: a weekday feast (The Holy Name, say) is then left out every year, a Sunday just that once (`not observed:` in `parish.txt`). **Add back** at the foot of the list undoes it.
-- **Service planner**: [above](#planning-a-service).
-- **Psalms**: every text (listed with its Latin opening words) with its mood tags, the chants that match them best, and what it was sung to before.
-- **Chants**: every chant in notation with playback, filtered by mood, mode, key and rating; and the plainchant tones. Click a row (▸) to open its card; mark a chant *favorite* (a heart; the stars are your rating), *to try* (a pushpin) or ⚑ *to check*.
-- **History**: every pairing on record, and every whole service, with **Download the whole record (CSV)**. A Sunday joins the history once it's marked as sung.
+- **Coming up** lists the next Sundays and feasts, one line each; clicking one shows its psalms, moods and chant ideas. Each line has a **Remove** button for a day your parish won't keep. A weekday feast (The Holy Name, say) is then left out every year, and a Sunday is left out just that once (`not observed:` in `parish.txt`). **Add back** at the foot of the list undoes it.
+- The **Service planner** is described [above](#planning-a-service).
+- **Psalms** shows every text (listed with its Latin opening words) with its mood tags, the chants that match them best, and what it was sung to before.
+- **Chants** shows every chant in notation with playback, filtered by mood, mode, key and rating, and the plainchant tones. Clicking a row (▸) opens its card, where you can mark a chant *favorite* (a heart; the stars are your rating), *to try* (a pushpin) or ⚑ *to check*.
+- **History** lists every pairing on record and every whole service, with **Download the whole record (CSV)**. A Sunday joins the history once it's marked as sung.
 
-**Moods.** Psalms and chants share one vocabulary (`moods.txt`) in four families: bright, calm, shadowed and dark. A chant scores fully for each mood it shares with the text and partly for one in the same family; the text's first tag counts most; ties go to the higher rating, then to the chant used least recently. Tag chants with *Edit mood, rating, notes* on the Chants tab. The psalm tags (`texts/moods.csv`) were assigned by reading each psalm, then checked against the NRC emotion lexicon; correct them as you see fit.
+Psalms and chants share one mood vocabulary (`moods.txt`) in four families: bright, calm, shadowed and dark. A chant scores fully for each mood it shares with the text and partly for each one in the same family, and the text's first tag counts most. Ties go to the higher rating, then to the chant used least recently. Tag chants with *Edit mood, rating, notes* on the Chants tab. The psalm tags (`texts/moods.csv`) were assigned by reading each psalm, then checked against the NRC emotion lexicon; correct them as you see fit.
 
 `python tools/browser.py` rebuilds the page after you change the catalog, moods, texts or Sunday files (drawing notation only for new chants). The page also opens straight from the folder, offline; building and saving need the launcher.
 
@@ -200,26 +203,26 @@ LORD, GOD and YAHWEH are set in small capitals automatically, and straight quote
 | `anthems/`, `hymnals/`, `hymn_titles.csv`, `lessons.csv` | Anthem words, hymnal indexes, your hymn titles, readings for Lessons and Carols. |
 | `library/` | The music library (optional): `catalog.csv`, one row per piece (a PDF, octavos or a book; its season, where the copies are), and `library.txt`, how you keep your music. Start it from what's been sung and played, add or edit pieces from an anthem, prelude or postlude box (or Edit in the Music library tab), or point it at folders of PDFs (`organ folders:` for organ music; `python tools/library.py`). Each piece has an ID; `links.csv` says which piece the record means when it names one another way. |
 | `schedule/schedule.csv` | Past services brought in from elsewhere (date, occasion, organist, slot, item), read with the Sunday files. |
-| `plugins/` | Your own additions to the planner (below). |
+| `plugins/` | Your own additions to the planner (described below). |
 | `output/`, `site/` | What the build makes, and Precentor built for your parish. |
 
-**Plugins.** A parish's own ways of doing things (a weekly email to the office, a music schedule spreadsheet, a volunteer schedule) belong in its folder, not here. A plugin is a folder in `parish/plugins/` with up to three files: `plugin.txt` (lines it adds to Sunday files and orders of service), `plugin.py` (requests it answers for the planner) and `plugin.js` (a card or rows it adds to the planner). `tools/plugins.py` describes them. St. Peter's has two: its weekly email to the parish office, drafted in Gmail with the psalm images attached, and its music schedule, a Google Sheet each service is written into.
+A parish's own ways of doing things (a weekly email to the office, a music schedule spreadsheet, a volunteer schedule) belong in its folder, as plugins, not in Precentor. A plugin is a folder in `parish/plugins/` with up to three files: `plugin.txt` (lines it adds to Sunday files and orders of service), `plugin.py` (requests it answers for the planner) and `plugin.js` (a card or rows it adds to the planner). `tools/plugins.py` describes them. St. Peter's has two: its weekly email to the parish office, drafted in Gmail with the psalm images attached, and its music schedule, a Google Sheet each service is written into.
 
-In this folder: `texts/` and `chants/` (with `catalog.csv`), `moods.txt`, `services.txt`, `examples/`, `style/` (the LilyPond settings and EB Garamond), `reference/` (the 1979 psalter, the lectionary's psalm table, the psalm tones), `tools/` (Precentor's page is in `tools/browser/`), `tests/` (`python -m unittest discover tests`, which with music21 installed also checks the MusicXML import against every chant and Bach's chorales; `node tests/ui_check.mjs` walks through Precentor in a headless browser, as GitHub does on every push) and `parish.example/`. To add a chant, use **+ New chant** on the Chants tab (with the launcher): its composer and source, then the music, voice by voice, with a picture that redraws as you type and Play; it goes in `chants/` with a row in `chants/catalog.csv`, or in `parish/chants/` if it's still under copyright. A chant already typeset in MuseScore, Finale, Sibelius or Dorico can start from its MusicXML export (*Start from a score*): the four voices (as four parts, two staves of two voices, two staves of chords, or a mixture; parts named Soprano, Alto, Tenor and Bass are found by name, and an organ part is left out), the key, the time and the composer come in, with a warning for anything to check, ready for the editor (`python tools/musicxml.py score.musicxml` prints the chant file it makes). **Edit details** and **Edit music…** on a chant's card correct it for good, the same way (the editor checks that the voices agree phrase by phrase and that every bar adds up); to change a chant for one service only, use the planner (above). By hand, copy a chant file in the layout of the others and add its catalog row. A chant that turns out to be a copy of another, in another key, can go in `chants/aliases.csv` instead: its old name then means the other chant, transposed, wherever it's used.
+The precentor folder itself holds `texts/` and `chants/` (with `catalog.csv`), `moods.txt`, `services.txt`, `examples/`, `style/` (the LilyPond settings and EB Garamond), `reference/` (the 1979 psalter, the lectionary's psalm table, the psalm tones), `tools/` (Precentor's page is in `tools/browser/`), `tests/` (`python -m unittest discover tests`, which with music21 installed also checks the MusicXML import against every chant and Bach's chorales; `node tests/ui_check.mjs` walks through Precentor in a headless browser, as GitHub does on every push) and `parish.example/`. To add a chant, use **+ New chant** on the Chants tab (with the launcher): its composer and source, then the music, voice by voice, with a picture that redraws as you type and Play; it goes in `chants/` with a row in `chants/catalog.csv`, or in `parish/chants/` if it's still under copyright. A chant already typeset in MuseScore, Finale, Sibelius or Dorico can start from its MusicXML export (*Start from a score*): the four voices (as four parts, two staves of two voices, two staves of chords, or a mixture; parts named Soprano, Alto, Tenor and Bass are found by name, and an organ part is left out), the key, the time and the composer come in, with a warning for anything to check, ready for the editor (`python tools/musicxml.py score.musicxml` prints the chant file it makes). **Edit details** and **Edit music…** on a chant's card correct it for good, the same way (the editor checks that the voices agree phrase by phrase and that every bar adds up); to change a chant for one service only, use the planner (above). By hand, copy a chant file in the layout of the others and add its catalog row. A chant that turns out to be a copy of another, in another key, can go in `chants/aliases.csv` instead: its old name then means the other chant, transposed, wherever it's used.
 
 ## Roadmap
 
-Each idea has a ticket with what would count as done:
+Each planned idea has a ticket that says what would count as done.
 
-- **Pointing that can be shared**: Anglican-chant pointing from word stress ([#51](https://github.com/choyun1/precentor/issues/51)).
-- **The plainchant tones**: an audit of their pointing against printed English psalters, and a way to move an accent by hand ([#52](https://github.com/choyun1/precentor/issues/52)).
-- **More parishes**: more hymnals; other psalters (Coverdale, Common Worship) and lectionaries ([#53](https://github.com/choyun1/precentor/issues/53)).
-- **The corpus**: the chants and their metadata as a dataset, and the studies it allows ([#54](https://github.com/choyun1/precentor/issues/54)).
+- Anglican chant could be pointed automatically from the stress of the words, so that pointing can be shared ([#51](https://github.com/choyun1/precentor/issues/51)).
+- The pointing of the plainchant tones could be compared with printed English psalters, and the Psalms tab could let you move an accent by hand ([#52](https://github.com/choyun1/precentor/issues/52)).
+- More hymnals, other psalters (Coverdale, Common Worship) and other lectionaries would let more parishes use Precentor ([#53](https://github.com/choyun1/precentor/issues/53)).
+- The chants and their metadata could be published as a dataset, along with the studies it allows ([#54](https://github.com/choyun1/precentor/issues/54)).
 
-Maybe later: **performance marks on the choir copy** ([#55](https://github.com/choyun1/precentor/issues/55)).
+Performance marks on the choir copy may come later ([#55](https://github.com/choyun1/precentor/issues/55)).
 
 ## Credits and license
 
 Precentor grew out of the LilyPond files Adrian Cho made to set the psalms each week at St. Peter's, Cambridge, and was developed with Claude (Anthropic) in 2026.
 
-The code is under the MIT License ([LICENSE](LICENSE)). The mood tags, the chant catalog and the other data are under Creative Commons Attribution 4.0 ([LICENSE-DATA.md](LICENSE-DATA.md)). The psalm texts are from the 1979 Book of Common Prayer, which is in the public domain, as are the chants included here. The canticle texts were taken from the Venite project (MIT) and compared word for word with bcponline.org's transcription of the BCP (`python tools/compare_canticles_online.py`), which found three slips, now fixed ("Pharoah" for "Pharaoh" in Canticle 8, "name" for "Name" in Canticle 2, a missing period in Canticle 12); that comparison covers the words, capitals and punctuation, not where the asterisks fall; the Gloria in excelsis and the Te Deum, printed as prose in the BCP, are divided into verses for chanting by the editor. The psalm tones come from the jgabc project (public domain). The EB Garamond fonts are under the SIL Open Font License (`style/fonts/OFL.txt`).
+The code is under the MIT License ([LICENSE](LICENSE)). The mood tags, the chant catalog and the other data are under Creative Commons Attribution 4.0 ([LICENSE-DATA.md](LICENSE-DATA.md)). The psalm texts are from the 1979 Book of Common Prayer, which is in the public domain, as are the chants included here. The canticle texts were taken from the Venite project (MIT) and compared word for word with bcponline.org's transcription of the BCP (`python tools/compare_canticles_online.py`), which found three slips, now fixed ("Pharoah" for "Pharaoh" in Canticle 8, "name" for "Name" in Canticle 2, and a missing period in Canticle 12). That comparison covers the words, capitals and punctuation, but not where the asterisks fall. The Gloria in excelsis and the Te Deum are printed as prose in the BCP, and the editor divided them into verses for chanting. The psalm tones come from the jgabc project (public domain). The EB Garamond fonts are under the SIL Open Font License (`style/fonts/OFL.txt`).
