@@ -244,6 +244,15 @@ class Chants(unittest.TestCase):
         import browser, tones
         self.assertEqual(browser.tone_voices(tones.tone('VIIa'))['chant'][0][0], 60)   # h on a c3 clef: the C line
 
+    def test_tone_flex(self):
+        """Each tone's flex is the note the Liber usualis (1961, pp. 112-117) prints: a tone below the tenor, or a
+        minor third where the tone below is a semitone (reference/psalm_tones_check.md)."""
+        import tones
+        liber = {'1D': 'g', '2': 'f', '3a': 'h', '4E': 'g', '4A': 'h', '5': 'f', '6': 'g', '6alt': 'g', '7a': 'h',
+                 '8G': 'h', 'per': 'g'}
+        for name, note in liber.items():
+            self.assertEqual(tones.tone_flex(tones.tone(name)), note, name)
+
     def test_held_yahweh(self):
         self.assertIn('\\scs "A"', emit.word_markup('=YAHWEH'))
         self.assertIn('\\scs "S"', emit.word_markup("=GOD'S"))
