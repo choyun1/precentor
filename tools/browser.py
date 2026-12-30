@@ -62,6 +62,16 @@ def draw(exe, name, out_png, c=None):
     return ok
 
 
+PROGRESS_EVERY = 20      # chants drawn between two progress lines
+
+
+def needs_drawing(name, redraw=False):
+    """Whether a chant's picture is missing or older than its file (or every picture is asked for again)."""
+    ly = paths.chant_file(name)
+    img = os.path.join(SITE, 'notation', name + '.png')
+    return bool(ly) and (redraw or not os.path.exists(img) or os.path.getmtime(img) < os.path.getmtime(ly))
+
+
 # ------------------------------------------------------------- history
 def verse_span(vs):
     """[1, 2, ..., 10, 22] -> '1-10, 22': the verses sung, gaps and all."""
@@ -421,12 +431,15 @@ def tones_data(redraw=False):
     ending; and every tone with a picture of its intonation and mediant, which its endings share."""
     import tones
     src = max(os.path.getmtime(os.path.join(ROOT, 'reference', 'psalm_tones.json')), os.path.getmtime(tones.__file__))
-    endings, groups, exe = [], [], None
+    endings, groups, exe, told = [], [], None, False
 
     def picture(file, t, parts):
-        nonlocal exe
+        nonlocal exe, told
         img = os.path.join(SITE, 'notation', file)
         if redraw or not os.path.exists(img) or os.path.getmtime(img) < src:
+            if not told:
+                print('drawing the psalm tones…', flush=True)
+                told = True
             try:
                 exe = exe or build.lilypond_exe()
                 draw_tone(exe, t, img, parts)
@@ -519,19 +532,26 @@ def main():
     exe = None
     chants = []
     drawn = failed = 0
-    for row in paths.catalog():
+    rows = paths.catalog()
+    to_draw = sum(1 for row in rows if needs_drawing(row['Chant'], args.redraw))
+    if to_draw >= PROGRESS_EVERY:      # a first build draws every chant, a few minutes in all: say so as it goes,
+        print(f'drawing the music of {to_draw} chants with LilyPond (a few minutes the first time)…', flush=True)
+    for row in rows:                   # or it looks stuck (the launcher shows these lines while it waits)
         name = row['Chant']
         ly = paths.chant_file(name)
         if not ly:
             sys.stderr.write(f'  catalog lists {name}, but {name}.ly is missing\n')
             continue
         img = os.path.join(SITE, 'notation', name + '.png')
-        if args.redraw or not os.path.exists(img) or os.path.getmtime(img) < os.path.getmtime(ly):
+        if needs_drawing(name, args.redraw):
             exe = exe or build.lilypond_exe()
             if draw(exe, name, img):
                 drawn += 1
             else:
                 failed += 1
+            done = drawn + failed
+            if to_draw >= PROGRESS_EVERY and (done % PROGRESS_EVERY == 0 or done == to_draw):
+                print(f'  {done} of {to_draw}', flush=True)
         info = chantinfo.info(ly)
         rating = row.get('Rating', '').strip()
         sd = row.get('Single/Double') or ('Quadruple' if info['quad'] else 'Double' if info['double'] else 'Single')

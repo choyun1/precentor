@@ -6,6 +6,11 @@ history.
 
 ## Unreleased
 
+- The launcher shows the build's progress while you wait at startup ("drawing the music of 324 chants…",
+  "20 of 324" and so on), and says when there is no parish folder. A fresh copy with no `parish/` draws every
+  chant first, which took about 3 minutes on a test machine, and before it printed nothing in that time, so it
+  looked stuck. With a parish folder whose pictures are committed, the same step took under a second. No change to
+  the page or any other output. The startup build also no longer stops after 15 minutes on a slow computer.
 - Music library: the Magnificat, Nunc dimittis and Preces slots of an Evensong now suggest the library's canticle
   settings and responses, the way the anthem boxes suggest choir pieces. A piece counts as one by its "Used as"
   (new values: canticle, responses) or else its title (Magnificat, Nunc dimittis, Evening Service, Canticum
