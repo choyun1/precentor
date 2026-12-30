@@ -189,6 +189,30 @@ def api_open(data):
 
 
 # ------------------------------------------------------------------ the music library (tools/library.py)
+# The server answers requests on threads, and each library write reads the catalog, changes it and writes it back:
+# two at once (a double click, two tabs) could lose one. The writes take turns.
+LIBRARY = threading.Lock()
+
+
+def _one_at_a_time(api):
+    def locked(data):
+        with LIBRARY:
+            return api(data)
+    locked.__doc__ = api.__doc__
+    return locked
+
+
+def _save_library_or_unplace(rows, message, placed):
+    """_save_library; if the catalog can't be written, the PDF just put in the score folder is taken out again,
+    so no file is left there that no row names."""
+    try:
+        return _save_library(rows, message)
+    except Exception:
+        if placed and os.path.isfile(placed):
+            os.remove(placed)
+        raise
+
+
 def _save_library(rows, message):
     import library
     f = library.write(rows)
@@ -207,7 +231,10 @@ def api_library_add(data):
         if r['File']:
             raise ValueError(f"{library.piece(r)} already has a PDF: {r['File']}")
         r['File'], r['Format'] = library.place_pdf(r, base64.b64decode(text_arg(data, 'pdf'))), r['Format'] or 'PDF'
-    _save_library(rows, ('Library: added ' if new else 'Library: ') + library.piece(r))
+        placed = library.score_path(r['File'])
+    else:
+        placed = None
+    _save_library_or_unplace(rows, ('Library: added ' if new else 'Library: ') + library.piece(r), placed)
     return {'ok': True, 'row': r, 'new': new}
 
 
@@ -233,11 +260,13 @@ def api_library_save(data):
                 library.write_links({k: kept['ID'] if v == old_id else v for k, v in lk.items()})
         pdf = None
     rows, r, new = library.save(row, rows)
+    placed = None
     if pdf:
         if r['File'] and library.score_path(r['File']):
             raise ValueError(f"{library.piece(r)} already has a PDF: {r['File']}")
         r['File'], r['Format'] = library.place_pdf(r, pdf), r['Format'] or 'PDF'
-    files = [_save_library(rows, ('Library: added ' if new else 'Library: changed ') + library.piece(r))]
+        placed = library.score_path(r['File'])
+    files = [_save_library_or_unplace(rows, ('Library: added ' if new else 'Library: changed ') + library.piece(r), placed)]
     rec = text_arg(data, 'record').strip() if data.get('record') else ''
     if rec and library.norm(rec) != library.norm(library.piece(r)):
         lk = library.links()
@@ -460,8 +489,9 @@ ROUTES = {'/api/chant/open': api_chant_open, '/api/chant/preview': api_chant_pre
           '/api/chant/details': api_chant_details, '/api/chant/import': api_chant_import,
           '/api/notes': api_notes, '/api/sunday': api_sunday, '/api/sung': api_sung, '/api/commit': api_commit,
           '/api/undo': api_undo, '/api/anthem': api_anthem, '/api/open': api_open, '/api/observed': api_observed, '/api/score': api_score,
-          '/api/library/add': api_library_add, '/api/library/save': api_library_save, '/api/library/from-record': api_library_from_record,
-          '/api/library/scan': api_library_scan, '/api/library/keep': api_library_keep, '/api/text': api_text,
+          '/api/library/add': _one_at_a_time(api_library_add), '/api/library/save': _one_at_a_time(api_library_save),
+          '/api/library/from-record': _one_at_a_time(api_library_from_record),
+          '/api/library/scan': api_library_scan, '/api/library/keep': _one_at_a_time(api_library_keep), '/api/text': api_text,
           '/api/check': api_check, '/api/build': api_build}
 
 

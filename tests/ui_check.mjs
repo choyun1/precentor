@@ -182,8 +182,9 @@ try {
     await page.click("nav button[data-tab=builder]"); await wait(300);
     const got = await page.evaluate(() => {
       setDate(D.calendar.filter(c => c.options.some(o => o.texts.length))[1].date);
-      LIB.rows.push({Title: "Toccata for the test", Composer: "Nobody", Voicing: "organ", Season: ""},
-                    {Title: "Anthem for the test", Composer: "Nobody", Voicing: "SATB", Season: ""});
+      // _for as tools/library.py's rows_for_page sends it with each row
+      LIB.rows.push({Title: "Toccata for the test", Composer: "Nobody", Voicing: "organ", Season: "", _for: "organ"},
+                    {Title: "Anthem for the test", Composer: "Nobody", Voicing: "SATB", Season: "", _for: "choir"});
       libChanged(); B.svc.prelude = ""; B.svc.postlude = ""; renderBuilder();
       const organ = [...document.querySelectorAll("#rep-organ option")].map(o => o.value);
       const anthem = [...document.querySelectorAll("#rep-anthem option")].map(o => o.value);

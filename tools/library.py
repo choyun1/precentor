@@ -487,13 +487,32 @@ def pdfs(rows=None, s=None):
     return out
 
 
+# Which slots a piece is offered for, when its "Used as" doesn't say: its Voicing, else its title. Organ music
+# names an instrument and no voices; a title naming an organ form (voluntary, toccata, BWV 525-771: Bach's organ
+# works) and no voices is taken as organ music. The page shows this answer (rows_for_page), so the planner's list
+# and where an added PDF is filed always agree.
+ORGAN_VOICING = re.compile(r'\b(organ|keyboard|piano|harpsichord)\b', re.I)
+VOICES = re.compile(r'\b(s?a?t?b|satb|ssa|sab|ttbb|ttb|unison|choir|voices?|treble|soprano|alto|tenor|bass|cantor)\b', re.I)
+ORGAN_TITLE = re.compile(r'\b(voluntary|prelude|fugue|toccata|invention|trio|improvisation|organ|fantasia|postlude|'
+                         r'chorale prelude|trumpet tune|partita|sortie|offertoire|carillon|almain|pavan|galliard)\b|'
+                         r'\bBWV\s*[5-7]\d\d\b', re.I)
+
+
+def used_for(row):
+    """'choir', 'organ' or 'both': what the planner offers the piece for."""
+    said = (row.get('Used as') or '').strip().lower()
+    if said in USES:
+        return said
+    voicing = row.get('Voicing') or ''
+    if voicing:
+        return 'organ' if ORGAN_VOICING.search(voicing) and not VOICES.search(voicing) else 'choir'
+    title = row.get('Title') or ''
+    return 'organ' if ORGAN_TITLE.search(title) and not VOICES.search(title) else 'choir'
+
+
 def is_organ(row):
-    """Organ alone, by its Voicing (as the planner's library tab reads it)."""
-    if row.get('Used as') in ('organ', 'both'):
-        return row['Used as'] == 'organ'
-    v = row.get('Voicing') or ''
-    return bool(re.search(r'\b(organ|keyboard|piano|harpsichord)\b', v, re.I)) and not re.search(
-        r'\b(s?a?t?b|satb|ssa|sab|ttbb|ttb|unison|choir|voices?|treble|soprano|alto|tenor|bass|cantor)\b', v, re.I)
+    """Organ alone (used_for)."""
+    return used_for(row) == 'organ'
 
 
 def catalog_nos(text):
@@ -565,12 +584,13 @@ def folder_status(s=None):
 
 
 def rows_for_page(rows=None):
-    return shown(read() if rows is None else rows)
+    """The rows the page shows, each with _for: used_for's answer, so the page doesn't decide it again."""
+    return [dict(r, _for=used_for(r)) for r in shown(read() if rows is None else rows)]
 
 
 def page_data():
     s = settings()
-    return {'rows': shown(read()), **folder_status(s), 'pdfs': {}, 'seasons': list(SEASONS), 'formats': list(FORMATS),
+    return {'rows': rows_for_page(), **folder_status(s), 'pdfs': {}, 'seasons': list(SEASONS), 'formats': list(FORMATS),
             'links': links(), 'uses': list(USES),
             'where': os.path.relpath(catalog_file(s), paths.HOME).replace(os.sep, '/')
             if catalog_file(s).startswith(paths.HOME) else catalog_file(s)}

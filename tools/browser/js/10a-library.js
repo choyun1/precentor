@@ -185,24 +185,17 @@ async function libSave(id, i) {
 }
 // ---------- the Music library tab ----------
 // organ alone, or the choir (with or without organ): from the Voicing, else guessed from the title
-const ORGAN_WORDS = /\b(voluntary|prelude|fugue|toccata|invention|trio|improvisation|organ|fantasia|postlude|chorale prelude|trumpet tune|partita|sortie|offertoire|carillon|almain|pavan|galliard)\b|\bBWV\s*[5-7]\d\d\b/i;
-const VOICES = /\b(s?a?t?b|satb|ssa|sab|ttbb|ttb|unison|choir|voices?|treble|soprano|alto|tenor|bass|cantor)\b/i;
-function libFor(r) {
-  const u = String(r["Used as"] || "").toLowerCase(), v = String(r.Voicing || "");
-  if (["choir", "organ", "both"].includes(u)) return u;
-  if (v) return /\b(organ|keyboard|piano|harpsichord)\b/i.test(v) && !VOICES.test(v) ? "organ" : "choir";
-  return ORGAN_WORDS.test(r.Title) && !VOICES.test(r.Title) ? "organ" : "choir";
-}
+// choir, organ or both: decided by tools/library.py (used_for) and sent with each row
+const libFor = r => r._for || "choir";
 const FOR_NAMES = {choir: "Choir", organ: "Organ", both: "Choir, organ"};
 const LV = {q: "", only: "", shown: 100, key: ""};   // shown: how many rows the list shows (100 more at a time)
-const SEASON_ORDER = ["advent", "christmas", "epiphany", "lent", "holy_week", "easter", "pentecost", ""];
 const libLast = r => { const s = libSung(r); return s.length ? s[s.length - 1] : ""; };
 // each field: its label, its usual direction, the value to sort on (empty: last, whichever way)
 const LIB_FIELDS = {
   title: {label: "Title", dir: 1, val: r => normT(r.Title)},
   composer: {label: "Composer", dir: 1, val: r => normT(libSurname(r.Composer) + " " + r.Composer)},
   for: {label: "For", dir: 1, val: r => libFor(r)},
-  season: {label: "Season", dir: 1, val: r => String(SEASON_ORDER.indexOf(r.Season || "")).padStart(2, "0")},
+  season: {label: "Season", dir: 1, val: r => String(r.Season ? LIB.seasons.indexOf(r.Season) : LIB.seasons.length).padStart(2, "0")},   // in the year's order (library.SEASONS), any time last
   where: {label: "Where", dir: 1, val: r => normT(libWhere(r))},
   sung: {label: "Last sung", dir: -1, val: r => libLast(r)},
   times: {label: "Times sung", dir: -1, val: r => String(libSung(r).length).padStart(4, "0")},
