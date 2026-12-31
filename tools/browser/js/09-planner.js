@@ -1,7 +1,7 @@
 // ---------- Service planner (psalm builder + the rest of the service) ----------
 const SERVICES = [...new Set(Object.keys((PAGE.service || {}).orders || {}).concat(["Eucharist", "Evensong", "Office", "Morning Prayer", "Evening Prayer"]))];
 // B: the planner's state. It and SV (10-service.js) keep their short names because parish plugins (plugin.js) use them.
-const B = {music: {}, date: "", name: "", label: "", year: "", service: "Eucharist", gloria: "auto", reprint: true, sung: false,
+const B = {music: {}, date: "", name: "", label: "", year: "", service: "Eucharist", gloria: "auto", reprint: true, sung: false, noMusic: false,
            psalms: [{spec: "", chants: [{name: "", from: ""}]}], status: "", log: "", files: [], existing: null,
            svc: {}, also: "", note: "", extra: {}, showOpt: new Set(), mode: (() => { try { return localStorage.getItem("precentor-mode") || "service"; } catch (error) { return "service"; } })()};
 function setMode(mode) { B.mode = mode; try { localStorage.setItem("precentor-mode", mode); } catch (error) {} renderBuilder(); }
@@ -67,13 +67,14 @@ function sundayText() {
   if (B.gloria !== "auto") record.push(`gloria:  ${B.gloria}`);
   if (!B.reprint) record.push("reprint: no");
   if (B.sung) record.push("sung:    yes");
-  if (B.choir === false) record.push("choir:   no                       # no choir this week: the psalm is said");
-  const svc = svcLines();                // "Psalm only" hides the rest of the service; it still keeps it
+  if (B.noMusic) record.push("no music: yes                     # N/A: no music this Sunday");
+  else if (B.choir === false) record.push("choir:   no                       # no choir this week: the psalm is said");
+  const svc = B.noMusic ? [] : svcLines();   // "Psalm only" hides the rest of the service; it still keeps it
   if (svc.length) record.push("", "# The rest of the service", ...svc);
   return record.join("\n") + "\n";
 }
 function parseSunday(text) {
-  B.psalms = []; B.music = {}; B.service = "Eucharist"; B.gloria = "auto"; B.reprint = true; B.sung = false; B.choir = true; B.svc = {}; B.also = ""; B.note = ""; B.extra = {};
+  B.psalms = []; B.music = {}; B.service = "Eucharist"; B.gloria = "auto"; B.reprint = true; B.sung = false; B.choir = true; B.noMusic = false; B.svc = {}; B.also = ""; B.note = ""; B.extra = {};
   const alsoL = [], noteL = [], seqL = [];
   let verse = null;                              // a verse: line, collecting its indented lines
   const endVerse = () => { if (verse && B.psalms.length) { const parsed = parseVerseBlock(verse.join("\n")); const psalm = B.psalms[B.psalms.length - 1]; if (parsed) psalm.pointing = Object.assign({}, psalm.pointing, {[parsed[0]]: verse.join("\n")}); } verse = null; };
@@ -88,6 +89,7 @@ function parseSunday(text) {
     else if (key === "reprint") B.reprint = !/^(n|no|false|off)$/i.test(value);
     else if (key === "sung") B.sung = /^(y|yes|true|on)$/i.test(value);
     else if (key === "choir") B.choir = !/^(n|no|false|off|none)$/i.test(value);
+    else if (key === "no music") B.noMusic = /^(y|yes|true|on)$/i.test(value);
     else if (key === "psalm") B.psalms.push({spec: value, chants: [], daggers: null});
     else if (key === "verse" && B.psalms.length) verse = [value];
     else if (key === "intonation" && B.psalms.length) B.psalms[B.psalms.length - 1].intonation = /^(every|all|yes)/i.test(value) ? "every" : "first";
@@ -118,7 +120,7 @@ function buildThisPsalm(id) {
   // the Psalm builder on its own: no date, no service, just this text and a chant
   B.mode = "psalm"; try { localStorage.setItem("precentor-mode", "psalm"); } catch (error) {}
   B.started = true; B.date = ""; B.label = ""; B.year = ""; B.service = "Eucharist"; B.existing = null; B.files = []; B.status = ""; B.log = ""; B.pdf = "";
-  B.name = id.toLowerCase().replace(/_/g, "-"); B.svc = {}; B.also = ""; B.note = ""; B.extra = {}; PLUGINS.reset.forEach(reset => reset()); B.sung = false; B.choir = true;
+  B.name = id.toLowerCase().replace(/_/g, "-"); B.svc = {}; B.also = ""; B.note = ""; B.extra = {}; PLUGINS.reset.forEach(reset => reset()); B.sung = false; B.choir = true; B.noMusic = false;
   B.psalms = [{spec: specOf(id), chants: [{name: "", from: ""}], daggers: null, open: true}]; B.music = {};
   document.querySelector('nav button[data-tab="builder"]').click();
 }
@@ -128,7 +130,7 @@ async function setDate(date) {
     if (!B.name || /^\d{4}-/.test(B.name)) B.name = "psalm";
     renderBuilder(); return;
   }
-  B.date = date; PLUGINS.reset.forEach(reset => reset()); B.name = date || (B.name && !/^\d{4}-/.test(B.name) ? B.name : "psalm"); B.status = ""; B.log = ""; B.files = []; B.existing = null; B.sung = false; B.choir = true; B.pdf = "";
+  B.date = date; PLUGINS.reset.forEach(reset => reset()); B.name = date || (B.name && !/^\d{4}-/.test(B.name) ? B.name : "psalm"); B.status = ""; B.log = ""; B.files = []; B.existing = null; B.sung = false; B.choir = true; B.noMusic = false; B.pdf = "";
   const day = calEntry(date);
   B.label = day ? day.label : ""; B.year = day ? day.year : "";
   const opts = day ? day.options.filter(option => option.texts.length) : [];
@@ -170,7 +172,8 @@ function renderBuilder() {
       <h3>Gloria Patri</h3><select id="bgloria">${[["auto", "by service"], ["yes", "yes"], ["no", "no"]].map(([value, label]) => `<option value="${value}" ${B.gloria === value ? "selected" : ""}>${label}</option>`).join("")}</select>
       <h3>Options</h3><label class="hint"><input type="checkbox" id="breprint" ${B.reprint ? "checked" : ""}> reprint chant at top of page</label><br>
       <label class="hint"><input type="checkbox" id="bsung" ${B.sung ? "checked" : ""}> sung (confirmed): counts in the history</label><br>
-      <label class="hint"><input type="checkbox" id="bnochoir" ${B.choir === false ? "checked" : ""}> no choir this week (the psalm is said)</label>
+      <label class="hint"><input type="checkbox" id="bnochoir" ${B.choir === false || B.noMusic ? "checked" : ""} ${B.noMusic ? "disabled" : ""}> no choir this week (the psalm is said)</label><br>
+      <label class="hint"><input type="checkbox" id="bnomusic" ${B.noMusic ? "checked" : ""}> no music this Sunday (N/A)</label>
     </aside><div class="planner">
     <p id="todo" class="todo"></p>
     <div class="pgroup">
@@ -221,15 +224,19 @@ function renderBuilder() {
   $("#breprint").onchange = event => { B.reprint = event.target.checked; renderBuilder(); };
   $("#bsung").onchange = event => { B.sung = event.target.checked; renderBuilder(); };
   $("#bnochoir").onchange = event => { B.choir = !event.target.checked; renderBuilder(); };
+  $("#bnomusic").onchange = event => { B.noMusic = event.target.checked; renderBuilder(); };
   $("#tab-builder").oninput = event => { if (event.target.matches("input.fill")) updateTodo(); };
   updateTodo();
 }
 // the fields still empty, at the top of the planner: each one a link that goes to it
+// no choir, or no music at all: the psalm is said, with no chant to choose
+const saidOnly = () => B.choir === false || !!B.noMusic;
 const todoFields = () => [...document.querySelectorAll("#tab-builder input.fill")].filter(x => !x.value.trim());
 function updateTodo() {
   const element = $("#todo"); if (!element) return;
   const empty = todoFields();
   element.classList.toggle("done", !empty.length);
+  if (B.noMusic && B.mode !== "psalm") { element.innerHTML = "✓ No music this Sunday (N/A)."; return; }
   element.innerHTML = empty.length ? `<b>${empty.length} still empty:</b> ${empty.map((x, i) => `<span class="link" onclick="todoGo(${i})">${esc(x.dataset.todo)}</span>`).join(" · ")}`
     : "✓ Everything is filled in.";
 }
@@ -473,7 +480,7 @@ function psalmBlock(psalm, psalmIndex, recent) {
     ${res.length ? `<details ${psalm.open ? "open" : ""} ontoggle="B.psalms[${psalmIndex}].open=this.open"><summary>The text</summary>
       <p class="hint" style="margin:6px 0 0">Click a verse number to put a † (second half again) on it or take it off, for this file only (the psalm text keeps its own).${SERVER ? " ✎ beside a verse changes its pointing for this service (✱ marks one changed); the text's own pointing is changed on the Psalms tab." : ""}${psalm.daggers ? ` <span class="link" onclick="B.psalms[${psalmIndex}].daggers=null; renderBuilder()">back to the text's own †</span>` : ""}</p>
       ${textBody(res, psalm).map(seg => `<div class="hint" style="margin-top:6px">${esc(seg.title)}</div>` + pointedHTML(withDaggers(seg.body, psalm.daggers), null, psalmIndex, seg.id)).join("")}</details>` : ""}
-    ${B.choir === false ? '<p class="hint" style="margin:6px 0">There is no choir this week, so the psalm is said and has no chant. To choose one, untick <i>no choir</i> under Options.</p>' : psalm.chants.map((chant, chantIndex) => {
+    ${saidOnly() ? `<p class="hint" style="margin:6px 0">${B.noMusic ? "There is no music this Sunday, so the psalm is said and has no chant. To choose one, untick <i>no music</i> under Options." : "There is no choir this week, so the psalm is said and has no chant. To choose one, untick <i>no choir</i> under Options."}</p>` : psalm.chants.map((chant, chantIndex) => {
       const details = CHANTS[chant.name];
       return `<div class="moodrow"><span class="plabel">${chantIndex === 0 ? "Chant" : "then"}</span> <input type="text" class="fill" data-todo="${esc((chantIndex ? "Chant from v. " + (chant.from || "?") : "Chant") + (psalm.spec ? " (Psalm " + psalm.spec + ")" : ""))}" list="chantlist" value="${esc(chant.name)}" placeholder="chant, or e.g. tone 7a" style="width:170px"
         onchange="{ const r = /^tone[:\\s]/i.test(this.value.trim()) ? {name: this.value.trim(), shift: 0} : chantRef(this.value); B.psalms[${psalmIndex}].chants[${chantIndex}].name=r.name; B.psalms[${psalmIndex}].chants[${chantIndex}].shift=r.shift; renderBuilder(); }">
@@ -487,9 +494,9 @@ function psalmBlock(psalm, psalmIndex, recent) {
         ${details ? `<div class="moodrow chantfacts"><span class="hint"><span class="link" onclick="showChant('${esc(details.id)}')">${esc(CN(details.id))}</span>, ${sdName(details)} · last used ${esc(lastUsed(details.id) || "never")}</span>
           ${val(details, "mood").map(tag => chip(tag, mood.includes(tag) ? "on" : "")).join("") || '<span class="hint">no moods yet</span>'}</div>` : ""}`;
     }).join("")}
-    ${B.choir === false ? "" : `<p class="small-act"><span class="link" onclick="B.psalms[${psalmIndex}].chants.push({name:'',from:''}); renderBuilder()">+ change chant partway</span></p>`}
-    ${res.length && B.choir !== false ? `<div class="psmeta">${fitReport(psalm, psalmIndex)}${(() => { const marks = psalm.daggers || textDaggers(res); return `<div class="hint">† ${marks.length ? "on v. " + marks.join(", ") : "on no verse"}${psalm.daggers ? " (moved for this Sunday)" : " (as marked in the text)"} · <span class="link" onclick="B.psalms[${psalmIndex}].open=true; renderBuilder()">change</span></div>`; })()}</div>` : ""}
-    ${suggested.length && B.choir !== false ? `<div class="used sugline">Suggestions (moods match, not used in the last 12 weeks): ${suggested.map(x =>
+    ${saidOnly() ? "" : `<p class="small-act"><span class="link" onclick="B.psalms[${psalmIndex}].chants.push({name:'',from:''}); renderBuilder()">+ change chant partway</span></p>`}
+    ${res.length && !saidOnly() ? `<div class="psmeta">${fitReport(psalm, psalmIndex)}${(() => { const marks = psalm.daggers || textDaggers(res); return `<div class="hint">† ${marks.length ? "on v. " + marks.join(", ") : "on no verse"}${psalm.daggers ? " (moved for this Sunday)" : " (as marked in the text)"} · <span class="link" onclick="B.psalms[${psalmIndex}].open=true; renderBuilder()">change</span></div>`; })()}</div>` : ""}
+    ${suggested.length && !saidOnly() ? `<div class="used sugline">Suggestions (moods match, not used in the last 12 weeks): ${suggested.map(x =>
       `<span class="link" onclick="useChant(${psalmIndex}, '${esc(x.ch.id)}')">${esc(CN(x.ch.id))}</span>`).join(" · ")}</div>`
       : ""}
   </div>`;
@@ -528,8 +535,8 @@ async function buildSundayNow(pdfOnly) {
   if (!(await saveSunday())) return;
   B.status = "Building… (LilyPond takes a little while)"; B.log = ""; B.files = []; renderBuilder();
   const j = await post("/api/build", {name: B.name, pdfOnly});
-  B.status = !j.ok ? "The build stopped:" : B.choir === false ? "No choir this week: nothing to build." : "Built.";
-  B.log = B.choir === false && j.ok ? "" : j.log || j.error; B.files = j.files || [];
+  B.status = !j.ok ? "The build stopped:" : B.noMusic ? "No music this Sunday: nothing to build." : B.choir === false ? "No choir this week: nothing to build." : "Built.";
+  B.log = saidOnly() && j.ok ? "" : j.log || j.error; B.files = j.files || [];
   if (j.ok && !pdfOnly) B.builtText = sundayText();
   renderBuilder();
 }

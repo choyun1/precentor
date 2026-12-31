@@ -66,7 +66,7 @@ function renderUpcoming() {
   $("#tab-upcoming").innerHTML = demoNote() + setupCard() + `<p class="count">The psalms appointed for the coming weeks${info("The Revised Common Lectionary (Episcopal edition). In the season after Pentecost, Track 1 is the semicontinuous psalm and Track 2 the one related to the Old Testament reading. Click a day for its psalms, their moods, and chants to try.")}</p>
     <div class="clist">` + rows.map(day => {
     const open = UPCOMING.open.has(day.date), firstOption = first(day);
-    const status = day.planned.map(plan => `<span class="chip ${plan.sung ? "g-calm on" : "g-calm"}">${plan.sung ? "sung" : "planned"}: ${plan.choir === false ? "no choir" : esc(plan.chants.map(chantText).join(", ") || "chant not chosen")}</span>`).join(" ");
+    const status = day.planned.map(plan => `<span class="chip ${plan.sung ? "g-calm on" : "g-calm"}">${plan.sung ? "sung" : "planned"}: ${plan.noMusic ? "no music (N/A)" : plan.choir === false ? "no choir" : esc(plan.chants.map(chantText).join(", ") || "chant not chosen")}</span>`).join(" ");
     const row = `<div class="crow urow ${open ? "open" : ""} ${JUST === "day:" + day.date ? "just" : ""}" data-date="${day.date}" onclick="toggleDay('${day.date}')">
       <span class="nm"><span class="caret">▸</span>${swatch(day.date)}${esc(new Date(day.date + "T12:00").toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"}))}</span>
       <span>${esc(day.label)} <span class="meta">· ${esc(day.year)}</span></span>

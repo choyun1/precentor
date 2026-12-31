@@ -225,6 +225,25 @@ try {
     if (got.typed !== "Nunc dimittis in Q - Nobody" || !got.hint) throw new Error("the Nunc dimittis didn't follow: " + JSON.stringify(got));
     if (got.used.join("|") !== "Magnificat in Q - Nobody|Nunc dimittis in Q - Nobody") throw new Error("+ service: " + got.used);
   });
+  await step("Planner: N/A in one field, and a Sunday without music", async () => {
+    const got = await page.evaluate(() => {
+      setMode("service"); const keep = B.svc["agnus dei"];
+      setSvc("agnus dei", "n/a");                         // typed any way: written N/A, not taken for a piece
+      const one = {text: sundayText(), hint: ($("#sh-agnus_dei") || {}).textContent || ""};
+      // something typed in the service, put aside while there is no music and back when it is unticked
+      B.svc["agnus dei"] = keep || ""; const organist = B.svc.organist; B.svc.organist = "ZZ"; B.noMusic = true; renderBuilder();
+      const none = {text: sundayText(), todo: $("#todo").textContent, inputs: document.querySelectorAll("#tab-builder .svrow input.fill").length,
+                    mail: ($("#mailcard") || {}).textContent || "(no email card)"};
+      B.noMusic = false; renderBuilder();
+      const back = /organist:\s+ZZ/.test(sundayText()); B.svc.organist = organist; renderBuilder();
+      return {one, none, back};
+    });
+    if (!/agnus dei:\s+N\/A/.test(got.one.text) || !/N\/A: nothing in this place/.test(got.one.hint)) throw new Error("N/A in one field: " + JSON.stringify(got.one));
+    if (!/no music: yes/.test(got.none.text) || /organist:/.test(got.none.text)) throw new Error("no music, the file:\n" + got.none.text);
+    if (!/No music this Sunday/.test(got.none.todo) || got.none.inputs) throw new Error("no music, the planner: " + JSON.stringify(got.none));
+    if (/Save, build/.test(got.none.mail)) throw new Error("no music, yet the email can be written: " + got.none.mail);
+    if (!got.back) throw new Error("unticking no music lost the rest of the service");
+  });
   await step("Sync: the confirmation opens and cancels", async () => {
     await page.click("button.sync"); await wait(200);
     await page.click("#syncpop button:has-text('Cancel')");

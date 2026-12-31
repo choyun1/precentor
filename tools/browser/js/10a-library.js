@@ -144,7 +144,7 @@ function libPick(where, i) {
 // the PDF of a piece on this computer (the launcher matches the score folders' files to the library: /api/ping)
 const libPdf = entry => SERVER && LIBRARY.folders ? (LIBRARY.pdfs || {})[libPiece(entry)] || "" : "";
 // not "???" or "TBD", nor a parish's "not music:" (parish.txt), such as SNOW DAY
-const NOT_MUSIC = new Set(["", "tbd", "tba"].concat((SV.notMusic || []).map(word => word.toLowerCase().replace(/[\s?.\-–—]/g, ""))));
+const NOT_MUSIC = new Set(["", "tbd", "tba", "n/a", "na"].concat((SV.notMusic || []).map(word => word.toLowerCase().replace(/[\s?.\-–—]/g, ""))));
 const libReal = entry => !NOT_MUSIC.has(String(entry.Title || "").toLowerCase().replace(/[\s?.\-–—]/g, ""));
 async function libOpen(i) {
   const j = await post("/api/score", {file: libPdf(LIBRARY.rows[i])});

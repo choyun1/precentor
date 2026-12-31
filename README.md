@@ -87,6 +87,8 @@ A dot beside each date in Coming up, the planner, and History shows the day's li
 
 **No choir this week** (under Options) is for the Sundays when the psalm is said. The chant boxes are taken away, there's nothing to build, and the history and Coming up show "no choir" (`choir: no` in the Sunday file).
 
+**No music this Sunday (N/A)** (under Options) is for a Sunday with no music at all. The psalm is said, the rest of the service is put aside (untick it to bring the service back), nothing is flagged as still empty, and Coming up and the history show "no music (N/A)" (`no music: yes` in the Sunday file). A parish plugin can act on it too: St. Peter's writes N/A in every row of its music schedule and writes no email. When only one place in the service has no music, type N/A in that field. It counts as filled in, it is never taken for a piece of music, and it goes to the music schedule as N/A. A date in an imported record that has N/A in every row is read as a Sunday without music.
+
 **Psalm only**, at the top, hides the rest of the service, for a rehearsal or a one-off, with or without a date. A service in a free order (Lessons and Carols: lessons, hymns, and carols in any order) shows as a list to add to and rearrange, starting from last year's if you like; lessons are numbered for you.
 
 ## From the command line

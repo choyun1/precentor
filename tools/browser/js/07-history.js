@@ -60,7 +60,7 @@ function drawServices() {
   $("#slist").innerHTML = dates.slice(0, 200).map(key => {
     const entry = SV.byDate[key], serviceDate = entry.date;
     const items = entry.items.filter(([slotKey]) => !["organist", "note"].includes(slotKey) && !PLUGIN_KEYS.has(slotKey));
-    return `<details class="card" style="padding:8px 14px;margin-bottom:6px"><summary>${swatch(serviceDate)}${esc(key)} · ${(SV.lect || {})[serviceDate] ? lectLink(SV.lect[serviceDate][2] + ", Year " + SV.lect[serviceDate][1], SV.lect[serviceDate][3]) + " · " : ""}${esc(entry.order)} <span class="hint">· ${items.length} items${entry.source === "file" ? " · from its file here" : " · from the imported record"}</span></summary>
+    return `<details class="card" style="padding:8px 14px;margin-bottom:6px"><summary>${swatch(serviceDate)}${esc(key)} · ${(SV.lect || {})[serviceDate] ? lectLink(SV.lect[serviceDate][2] + ", Year " + SV.lect[serviceDate][1], SV.lect[serviceDate][3]) + " · " : ""}${esc(entry.order)} <span class="hint">· ${entry.noMusic ? "no music (N/A)" : items.length + " items"}${entry.source === "file" ? " · from its file here" : " · from the imported record"}</span></summary>
       <ul style="margin:6px 0 2px 1.1em;padding:0">${items.map(([slotKey, value]) => `<li>${itemText(entry.order, slotKey, value)}</li>`).join("")}</ul></details>`;
   }).join("") + (dates.length > 200 ? '<p class="hint">Only the 200 most recent are shown. Filter the list to find older ones.</p>' : "");
 }
