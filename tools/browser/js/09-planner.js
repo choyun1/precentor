@@ -410,7 +410,7 @@ function renderPicker() {
   let list = PAGE.chants.map(chant => ({c: chant, ...score(mood, val(chant, "mood"))})).filter(({c: chant}) => {
     const moods = val(chant, "mood"), rating = val(chant, "rating") || 0;
     if (PICKER.q && !(chant.id + " " + chant.composer + " " + chant.label).toLowerCase().includes(PICKER.q)) return false;
-    if (PICKER.moods.size && ![...P.moods].some(tag => moods.includes(tag))) return false;
+    if (PICKER.moods.size && ![...PICKER.moods].some(tag => moods.includes(tag))) return false;
     if (PICKER.mode === "other" ? ["Major", "Minor"].includes(chant.mode) : PICKER.mode && chant.mode !== PICKER.mode) return false;
     if (PICKER.key && keyName(chant) !== PICKER.key) return false;
     if (PICKER.sd && PICKER.sd !== sdCode(chant)) return false;

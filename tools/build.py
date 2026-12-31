@@ -583,7 +583,9 @@ def run_lilypond(exe, ly, outbase, *opts):
 
 
 def header(outdir, paper_extra=''):
-    inc = os.path.relpath(STYLE, outdir).replace(os.sep, '/')
+    # LilyPond finds an include from where the file really is, so the path runs between the real folders: through a
+    # parish/ that is a link to the parish's clone elsewhere, a path counted from parish/output/... would miss
+    inc = os.path.relpath(os.path.realpath(STYLE), os.path.realpath(outdir)).replace(os.sep, '/')
     return [f'\\version "{LY_VERSION}"', f'\\include "{inc}"', '',
             '\\paper {', '  top-margin = 0.5\\in', '  bottom-margin = 0.5\\in',
             '  print-page-number = ##f', paper_extra, '}', '\\header { tagline = ##f }', '']
