@@ -42,7 +42,7 @@ class Calendar(unittest.TestCase):
         from unittest import mock
         txt = os.path.join(tempfile.mkdtemp(), 'parish.txt')
         open(txt, 'w', encoding='utf-8').write('name: St. X\n')
-        with mock.patch.dict(lectionary.PARISH, {}, clear=False):
+        with mock.patch.dict(lectionary.PARISH, {'not observed': ''}):
             self.assertEqual(lectionary.set_observed('holy_name', False, txt), ['holy_name'])
             self.assertIn('not observed:  holy_name', open(txt, encoding='utf-8').read())
             self.assertEqual(lectionary.set_observed('presentation', False, txt), ['holy_name', 'presentation'])

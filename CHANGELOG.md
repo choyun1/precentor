@@ -6,6 +6,21 @@ history.
 
 ## Unreleased
 
+- Fixed: choosing a mood on the Chants tab, or in the planner's chant picker, stopped with an error in the page
+  ("F is not defined", "P is not defined") and left the list as it was. The renaming of the page's globals on
+  2026-12-30 (`F` to `CHANT_FILTER`, `P` to `PICKER`) missed one use in each filter. Now a mood narrows the list
+  again; for example, on St. Peter's page one mood tag shows 4 of 385 chants. A new step in `tests/ui_check.mjs`
+  picks a mood in both places, and it fails on the code before this fix.
+- Fixed: when `parish/` is a link to a parish's clone kept elsewhere, every build failed, because LilyPond could not
+  find `style/psalm-style.ily` (the path in the `.ly` file was counted from the link, and LilyPond counts it from
+  the real folder). The path is now counted between the real folders. Where `parish/` is an ordinary folder, as in
+  St. Peter's setup, the `.ly` files are unchanged; this was checked by building the 11 examples and St. Peter's
+  three Sundays from 2026-12-20 to 2026-12-25, and the three `.ly` files differ from the committed ones only where
+  the Alcock-6 chant was corrected on 2026-12-22.
+- A unit test of the calendar (`Calendar.test_a_weekday_feast_not_observed_is_left_out`) failed when St. Peter's
+  folder was linked as `parish/`, because it kept St. Peter's own "not observed" list (which removes Epiphany).
+  The test now starts from an empty list.
+
 - A Sunday can be marked as having no music: **no music this Sunday (N/A)** under Options in the Service planner
   (`no music: yes` in the Sunday file). The psalm is then said, the rest of the service is put aside, nothing is
   listed as still empty, and Coming up, the record, and "Before on" say "no music (N/A)". N/A typed in a single

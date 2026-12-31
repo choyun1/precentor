@@ -60,6 +60,19 @@ try {
     await page.fill("#q", "goss"); await wait(200);
     await page.fill("#q", "");
   });
+  await step("Chants and the planner's chant picker: filter by a mood", async () => {
+    // a mood tag that some chant has, so the filtered list is shorter than the whole and not empty
+    const tag = await page.evaluate(() => PAGE.chants.map(chant => val(chant, "mood")).find(moods => moods.length)?.[0]);
+    if (!tag) return;
+    const all = await page.textContent("#ccount");
+    await page.click(`[data-mood="${tag}"]`); await wait(200);
+    if (await page.textContent("#ccount") === all) throw new Error("the mood filter changed nothing");
+    await page.click(`[data-mood="${tag}"]`); await wait(200);
+    await page.evaluate(() => { B.psalms = B.psalms.length ? B.psalms : [{spec: "", chants: [{name: ""}]}]; openPicker(0, 0); }); await wait(300);
+    await page.click(`[data-pm="${tag}"]`); await wait(300);
+    await page.click(`[data-pm="${tag}"]`); await wait(300);
+    await page.evaluate(() => dlg.close());
+  });
   await step("Chants: filter by source; the side pane folds away and back", async () => {
     const all = await page.textContent("#ccount");
     await page.selectOption("#srcf", {index: 1}); await wait(200);

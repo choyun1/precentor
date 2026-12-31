@@ -376,7 +376,7 @@ function renderChants() {
   let list = PAGE.chants.filter(chant => {
     const mood = val(chant, "mood"), rating = val(chant, "rating") || 0;
     if (CHANT_FILTER.q && !(chant.id + " " + chant.composer + " " + chant.label + " " + (chant.source || "")).toLowerCase().includes(CHANT_FILTER.q)) return false;
-    if (CHANT_FILTER.moods.size && ![...F.moods].some(tag => mood.includes(tag))) return false;
+    if (CHANT_FILTER.moods.size && ![...CHANT_FILTER.moods].some(tag => mood.includes(tag))) return false;
     if (!pinFilter(chant, CHANT_FILTER.pin)) return false;
     if (CHANT_FILTER.mode === "other" ? ["Major", "Minor"].includes(chant.mode) : CHANT_FILTER.mode && chant.mode !== CHANT_FILTER.mode) return false;
     if (CHANT_FILTER.sd && CHANT_FILTER.sd !== sdCode(chant)) return false;
