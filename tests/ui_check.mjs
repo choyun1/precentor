@@ -230,14 +230,16 @@ try {
       setMode("service"); const keep = B.svc["agnus dei"];
       setSvc("agnus dei", "n/a");                         // typed any way: written N/A, not taken for a piece
       const one = {text: sundayText(), hint: ($("#sh-agnus_dei") || {}).textContent || ""};
-      B.svc["agnus dei"] = keep || ""; B.noMusic = true; renderBuilder();
+      // something typed in the service, put aside while there is no music and back when it is unticked
+      B.svc["agnus dei"] = keep || ""; const organist = B.svc.organist; B.svc.organist = "ZZ"; B.noMusic = true; renderBuilder();
       const none = {text: sundayText(), todo: $("#todo").textContent, inputs: document.querySelectorAll("#tab-builder .svrow input.fill").length,
                     mail: ($("#mailcard") || {}).textContent || "(no email card)"};
       B.noMusic = false; renderBuilder();
-      return {one, none, back: /# The rest of the service/.test(sundayText())};
+      const back = /organist:\s+ZZ/.test(sundayText()); B.svc.organist = organist; renderBuilder();
+      return {one, none, back};
     });
     if (!/agnus dei:\s+N\/A/.test(got.one.text) || !/N\/A: nothing in this place/.test(got.one.hint)) throw new Error("N/A in one field: " + JSON.stringify(got.one));
-    if (!/no music: yes/.test(got.none.text) || /# The rest of the service/.test(got.none.text)) throw new Error("no music, the file:\n" + got.none.text);
+    if (!/no music: yes/.test(got.none.text) || /organist:/.test(got.none.text)) throw new Error("no music, the file:\n" + got.none.text);
     if (!/No music this Sunday/.test(got.none.todo) || got.none.inputs) throw new Error("no music, the planner: " + JSON.stringify(got.none));
     if (/Save, build/.test(got.none.mail)) throw new Error("no music, yet the email can be written: " + got.none.mail);
     if (!got.back) throw new Error("unticking no music lost the rest of the service");
